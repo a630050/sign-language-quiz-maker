@@ -1,0 +1,1412 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>手語選擇題設計網頁版</title>
+<style>
+:root{
+  --bg:#e8f1f5; --surface:#fff; --text:#111827; --dim:#52616e; --border:#c3d3dc;
+  --accent:#0f766e; --accent-dark:#115e59; --ink:#0f172a; --paper:#fff;
+  --circle-size:22px;
+}
+@media (prefers-color-scheme:dark){
+  :root{--bg:#0d151a;--surface:#17242c;--text:#f2f7f9;--dim:#a7bcc7;--border:#2c404c;--accent:#2dd4bf}
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);
+  font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;
+  padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));}
+button,input,textarea{font:inherit}
+button{cursor:pointer;min-height:36px}
+button:disabled{opacity:.4;cursor:default}
+.wrap{max-width:1152px;margin:0 auto;padding:12px 12px 40px}
+@media(min-width:640px){.wrap{padding:12px 20px 40px}}
+
+/* toolbar */
+.toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.seg{display:flex;overflow:hidden;border:2px solid var(--border);border-radius:12px}
+.seg button{border:0;background:var(--surface);color:var(--text);padding:8px 12px;font-size:16px;font-weight:900;min-height:40px}
+@media(min-width:640px){.seg button{padding:8px 16px}}
+.seg button[aria-pressed="true"]{background:var(--accent-dark);color:#fff}
+.seg.dark button[aria-pressed="true"]{background:var(--ink)}
+.qnums{margin-left:auto;display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.qnum{min-width:44px;border:2px solid var(--border);background:var(--surface);color:var(--text);
+  border-radius:12px;padding:6px 8px;font-size:16px;font-weight:900}
+.qnum[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:#fff}
+.btn{border:2px solid var(--border);background:var(--surface);color:var(--text);
+  border-radius:12px;padding:6px 12px;font-size:16px;font-weight:700}
+.btn-primary{border:2px solid var(--accent-dark);background:var(--accent-dark);color:#fff;
+  border-radius:12px;padding:6px 16px;font-size:16px;font-weight:700}
+.btn-danger{border:2px solid #e11d48;background:#e11d48;color:#fff;border-radius:12px;padding:6px 16px;font-size:16px;font-weight:900}
+.small{border:1px solid #cbd5e1;background:#fff;color:#334155;border-radius:8px;padding:4px 8px;font-size:14px;font-weight:700;min-height:36px}
+.small.correct-on{border-color:#059669;background:#059669;color:#fff}
+.small.rose{color:#be123c}
+.notice{margin-top:12px;border-radius:12px;padding:10px 16px;font-size:16px;font-weight:700}
+.notice.warn{background:#fef3c7;color:#92400e;border:2px solid #f59e0b}
+.notice.err{background:#ffe4e6;color:#9f1239}
+.notice.ok{background:#d1fae5;color:#065f46;border:2px solid #059669}
+.btn-big{padding:12px 22px;font-size:18px;border-radius:12px}
+.dl-link{display:inline-flex;align-items:center;min-height:44px;border:2px solid var(--accent-dark);
+  background:var(--accent-dark);color:#fff;border-radius:12px;padding:8px 18px;font-size:17px;font-weight:900;text-decoration:none}
+.backup-panel{margin-top:12px;border:2px solid var(--border);background:var(--surface);border-radius:16px;padding:14px 16px}
+.backup-panel p{margin:0 0 10px;font-size:16px;font-weight:700;line-height:1.6}
+.backup-text{width:100%;min-height:96px;border:2px dashed #94a3b8;border-radius:12px;padding:10px;
+  font-size:13px;line-height:1.5;word-break:break-all;color:var(--ink);background:#fbfdff;resize:vertical}
+.print-actions{margin-top:12px;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+@media (prefers-color-scheme:dark){.notice.warn{background:#3a2c07;color:#fcd34d}}
+
+/* question board */
+.board{margin-top:16px;background:var(--paper);color:var(--ink);border:3px solid var(--ink);
+  border-radius:16px;padding:16px;box-shadow:0 6px 0 rgba(15,23,42,.15)}
+@media(min-width:640px){.board{padding:24px}}
+.qhead{display:flex;align-items:baseline;gap:8px;border-bottom:2px solid #e2e8f0;padding-bottom:12px}
+.qhead .num{font-size:30px;font-weight:900}
+@media(min-width:640px){.qhead .num{font-size:36px}}
+.qtitle-input{flex:1;min-width:0;border:0;border-bottom:2px dashed #cbd5e1;background:transparent;
+  padding:2px 4px;font-size:24px;font-weight:900;outline:none;color:var(--ink)}
+.qtitle-input:focus{border-bottom-color:#0d9488}
+@media(min-width:640px){.qtitle-input{font-size:36px}}
+.qtitle{margin:0;font-size:30px;font-weight:900}
+@media(min-width:640px){.qtitle{font-size:36px}}
+.qgrid{margin-top:16px;display:grid;gap:20px}
+@media(min-width:1024px){.qgrid{grid-template-columns:minmax(260px,5fr) 7fr}}
+.main-img{position:relative;aspect-ratio:4/3;overflow:hidden;border-radius:12px;background:#fff;border:2px solid #cbd5e1}
+.main-img.empty{border-style:dashed}
+@media(min-width:1024px){.main-img{aspect-ratio:auto;min-height:420px}}
+.main-img.clickable{cursor:pointer}
+.main-img.dragover,.opt-img.dragover{outline:3px solid #14b8a6;outline-offset:-3px}
+.fill-img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.placeholder{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:8px;background:#f1f7fa;color:#94a3b8;padding:12px;text-align:center}
+.placeholder .big-letter{font-size:30px;font-weight:900;color:#cbd5e1}
+.placeholder .lbl{font-size:16px;font-weight:700}
+.row-btns{margin-top:8px;display:flex;flex-wrap:wrap;gap:6px}
+.desc-input{margin-top:12px;width:100%;border:2px dashed #cbd5e1;border-radius:12px;background:#fbfdff;
+  padding:8px 12px;font-size:18px;font-weight:700;outline:none;color:var(--ink);resize:vertical}
+.desc-input:focus{border-color:#0d9488}
+.desc-text{margin:12px 0 0;white-space:pre-wrap;font-size:20px;font-weight:700;line-height:1.6}
+
+.opts{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(min-width:1024px){.opts.many{grid-template-columns:1fr 1fr 1fr}}
+.opts.layout-horizontal{grid-template-columns:1fr}
+.opts.layout-horizontal .opt-img{aspect-ratio:2/1}
+.opts.layout-vertical.count-2 .opt-img{aspect-ratio:3/4}
+.layout-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-bottom:12px}
+.layout-row .layout-title{font-size:16px;font-weight:900}
+.opt{overflow:hidden;border:3px solid var(--ink);border-radius:12px;background:#fff;text-align:left;padding:0;color:var(--ink)}
+.opt.sel{border-color:#f59e0b;background:#fffbeb}
+.opt.good{border-color:#059669;background:#ecfdf5}
+.opt.bad{border-color:#e11d48;background:#fff1f2}
+.opt-img{position:relative;aspect-ratio:1/1;overflow:hidden;background:#fff}
+.opt-img.clickable{cursor:pointer}
+.letter-badge{position:absolute;left:6px;top:6px;width:32px;height:32px;border-radius:50%;
+  background:var(--ink);color:#fff;display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:900;z-index:2}
+.circle{pointer-events:none;position:absolute;z-index:3;width:var(--circle-size);height:var(--circle-size);
+  bottom:6px;border-radius:50%;border:2.5px solid #111827;background:rgba(255,255,255,.72);
+  display:flex;align-items:center;justify-content:center;font-weight:900;line-height:1;color:transparent;
+  font-size:calc(var(--circle-size)*.68)}
+.circle.left{left:6px}.circle.right{right:6px}
+.circle.selected{background:#f59e0b;color:#fff}
+.circle.correct{background:#059669;color:#fff}
+.circle.wrong{background:#e11d48;color:#fff}
+.opt-body{padding:8px}
+.caption-input{width:100%;border:1px dashed #cbd5e1;border-radius:8px;padding:6px 8px;
+  text-align:center;font-size:18px;font-weight:700;outline:none;color:var(--ink)}
+.caption-input:focus{border-color:#0d9488}
+.caption-text{padding:8px;text-align:center;font-size:20px;font-weight:900}
+.add-opt{margin-top:12px;width:100%;border:2px dashed #cbd5e1;background:transparent;border-radius:12px;
+  padding:12px;font-size:18px;font-weight:900;color:#64748b;min-height:48px}
+
+/* settings + footer rows */
+.panel{margin-top:16px;display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px;
+  border:2px solid var(--border);background:var(--surface);border-radius:16px;padding:12px 16px}
+.panel .panel-title{font-size:18px;font-weight:900}
+.panel label{display:flex;align-items:center;gap:8px;font-size:16px;font-weight:700;min-height:36px}
+.panel input[type=range]{width:144px;accent-color:var(--accent-dark);min-height:36px}
+.hint{font-size:14px;font-weight:700;color:var(--dim)}
+.action-row{margin-top:16px;display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.status-ok{font-size:16px;font-weight:700;color:#047857}
+.status-warn{font-size:16px;font-weight:700;color:#b45309}
+.answer-status{font-size:20px;font-weight:900}
+.print-bar{margin-top:16px;display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.print-bar p{margin:0;font-size:16px;font-weight:700;color:var(--dim)}
+
+/* A4 sheet */
+.sheet-wrap{padding:0 12px 40px}
+.sheet-wrap.sheet-hidden{display:none}
+@media(min-width:640px){.sheet-wrap{padding:0 20px 40px}}
+.a4-sheet{margin:0 auto 24px;width:min(100%,794px);aspect-ratio:210/297;container-type:inline-size;
+  background:#fff;color:var(--ink);display:flex;flex-direction:column;padding:4.2cqw;
+  box-shadow:0 4px 24px rgba(15,23,42,.18)}
+.a4-sheet h2{margin:0;text-align:center;font-weight:900;letter-spacing:.05em;font-size:3.8cqw}
+.sheet-fields{display:flex;flex-wrap:wrap;justify-content:space-between;gap:1cqw 3cqw;
+  border-bottom:2px solid var(--ink);font-weight:700;font-size:2.2cqw;padding-bottom:1.2cqw;margin-top:1.6cqw}
+.sheet-grid{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr 1fr;
+  gap:1.8cqw;padding-top:2cqw;flex:1;min-height:0}
+.sheet-q{display:flex;flex-direction:column;min-height:0;overflow:hidden;border:2px solid var(--ink);
+  border-radius:8px;padding:1.4cqw}
+.sheet-q h3{margin:0;font-weight:900;line-height:1.25;font-size:2.5cqw;
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.sheet-q-body{display:grid;flex:1;min-height:0;gap:1.2cqw;margin-top:1cqw}
+.sheet-q-body.with-left{grid-template-columns:2fr 3fr}
+.sheet-left{display:flex;flex-direction:column;min-height:0}
+.sheet-main{position:relative;flex:1;min-height:0;overflow:hidden;border:1px solid #cbd5e1;border-radius:4px}
+.sheet-desc{margin:.8cqw 0 0;white-space:pre-wrap;font-weight:700;line-height:1.35;font-size:1.9cqw;
+  display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.sheet-opts{display:grid;min-height:0;gap:1cqw;grid-template-columns:1fr 1fr;grid-auto-rows:1fr}
+.sheet-opts.many{grid-template-columns:1fr 1fr 1fr}
+.sheet-opts.layout-horizontal{grid-template-columns:1fr}
+.sheet-opt{display:flex;flex-direction:column;min-height:0;overflow:hidden;border:2px solid var(--ink);border-radius:6px}
+.sheet-opt-img{position:relative;flex:1;min-height:0;background:#fff}
+.sheet-badge{position:absolute;left:.6cqw;top:.6cqw;width:3.2cqw;height:3.2cqw;border-radius:50%;
+  background:var(--ink);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:1.9cqw;z-index:2}
+.sheet-circle{pointer-events:none;position:absolute;z-index:3;bottom:.7cqw;border-radius:50%;
+  border:2.5px solid #111827;background:rgba(255,255,255,.72)}
+.sheet-circle.left{left:.7cqw}.sheet-circle.right{right:.7cqw}
+.sheet-caption{padding:.4cqw 4px;text-align:center;font-weight:900;line-height:1.2;font-size:1.9cqw;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sheet-ph{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:#f1f7fa;color:#cbd5e1;font-weight:900;font-size:3cqw}
+
+/* 國字右邊直式注音：二、三、四聲在注音直排中間，輕聲在上方 */
+.zy{display:inline-flex;align-items:center;vertical-align:middle;line-height:1;margin:0 .14em 0 .02em;white-space:nowrap}
+.zy-main{line-height:1}
+.zy-side{display:inline-flex;align-items:center;margin-left:.07em;line-height:1}
+.zy-sym{display:flex;flex-direction:column;align-items:center;justify-content:center;
+  font-size:.4em;font-weight:700;line-height:1.02;letter-spacing:0}
+.zy-sym span{display:block;line-height:1.02}
+.zy-tone{font-size:.36em;font-weight:700;line-height:1;margin-left:.02em;align-self:center}
+.zy-tone.light{align-self:flex-start;transform:translateY(-.08em)}
+.qtitle,.desc-text,.caption-text{line-height:1.65}
+.zhuyin-row{margin-top:8px;display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.zhuyin-preview{font-size:22px;font-weight:900;line-height:1.65}
+.zhuyin-input{flex:1;min-width:180px;border:1px dashed #94a3b8;border-radius:8px;padding:6px 8px;font-size:16px;font-weight:700;color:var(--ink);outline:none}
+.zhuyin-input:focus{border-color:#0d9488}
+.zhuyin-label{font-size:14px;font-weight:900;color:#0f766e}
+.opt-body .zhuyin-input{width:100%;margin-top:6px;text-align:center}
+.opt-body .zhuyin-preview{display:block;text-align:center;font-size:20px}
+.a4-sheet.zhuyin h3{line-height:1.55;font-size:2.3cqw}
+.a4-sheet.zhuyin .sheet-desc{line-height:1.55;font-size:1.75cqw}
+.a4-sheet.zhuyin .sheet-caption{white-space:normal;line-height:1.5;font-size:1.7cqw;overflow:visible;text-overflow:clip}
+.a4-sheet.zhuyin h2,.a4-sheet.zhuyin .sheet-fields{line-height:1.55}
+@page{size:A4 portrait;margin:0}
+@media print{
+  body{background:#fff!important;padding-bottom:0}
+  .no-print{display:none!important}
+  .sheet-wrap{padding:0!important}
+  .sheet-wrap.sheet-hidden{display:block!important}
+  .a4-sheet{width:210mm!important;height:297mm!important;aspect-ratio:auto!important;
+    box-shadow:none!important;margin:0!important;page-break-after:always;break-after:page}
+  .a4-sheet:last-child{page-break-after:auto;break-after:auto}
+}
+</style>
+</head>
+<body>
+<input id="fileInput" type="file" accept="image/png,image/jpeg,image/gif,image/webp" aria-label="選擇要上傳的圖片" hidden />
+<input id="importInput" type="file" accept="application/json,.json" aria-label="選擇備份檔" hidden />
+<div id="app"></div>
+<div id="sheetRoot"></div>
+
+<script>
+"use strict";
+var LETTERS = ["A","B","C","D","E","F"];
+var uidSeq = 0;
+function uid(){ uidSeq++; return "id" + Date.now().toString(36) + "-" + uidSeq; }
+function blankOption(){ return { id: uid(), caption: "", captionZhuyin: "", image: null }; }
+function blankQuestion(){
+  return { id: uid(), title: "", titleZhuyin: "", description: "", descriptionZhuyin: "", mainImage: null, optionLayout: "vertical",
+    options: [blankOption(), blankOption(), blankOption(), blankOption()],
+    correctOptionId: null };
+}
+
+var state = {
+  mode: "edit",            // edit | answer | print
+  printScope: "all",       // page | all
+  questions: [],
+  current: 0,
+  selectedId: null,
+  revealed: false,
+  notice: "", msg: "", msgKind: "ok", backupPanel: false, importPanel: false, importText: "", sheetReady: false,
+  pdfBusy: false, pdfReady: false, pdfSig: "",
+  confirmDelete: false,
+  settings: { circleSize: 22, circlePosition: "left", circleVisible: true, zhuyin: false }
+};
+for (var i = 0; i < 6; i++) state.questions.push(blankQuestion());
+
+var app = document.getElementById("app");
+var sheetRoot = document.getElementById("sheetRoot");
+var fileInput = document.getElementById("fileInput");
+var importInput = document.getElementById("importInput");
+var uploadTarget = { kind: "main" };
+var dragOptionId = null;
+var backupUrl = null, sheetUrl = null, pdfUrl = null, pdfBlob = null, backupJson = "";
+
+function esc(s){
+  return String(s == null ? "" : s).replace(/[&<>"']/g, function(c){
+    return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];
+  });
+}
+function cur(){ return state.questions[state.current]; }
+
+var ZY = {};
+"一:ㄧ 二:ㄦˋ 三:ㄙㄢ 四:ㄙˋ 五:ㄨˇ 六:ㄌㄧㄡˋ 七:ㄑㄧ 八:ㄅㄚ 九:ㄐㄧㄡˇ 十:ㄕˊ 百:ㄅㄞˇ 千:ㄑㄧㄢ 萬:ㄨㄢˋ 手:ㄕㄡˇ 語:ㄩˇ 考:ㄎㄠˇ 卷:ㄐㄩㄢˋ 姓:ㄒㄧㄥˋ 名:ㄇㄧㄥˊ 班:ㄅㄢ 級:ㄐㄧˊ 座:ㄗㄨㄛˋ 號:ㄏㄠˋ 日:ㄖˋ 期:ㄑㄧˊ 題:ㄊㄧˊ 目:ㄇㄨˋ 選:ㄒㄩㄢˇ 項:ㄒㄧㄤˋ 正:ㄓㄥˋ 確:ㄑㄩㄝˋ 答:ㄉㄚˊ 案:ㄢˋ 打:ㄉㄚˇ 法:ㄈㄚˇ 哪:ㄋㄚˇ 個:ㄍㄜˋ 是:ㄕˋ 請:ㄑㄧㄥˇ 看:ㄎㄢˋ 主:ㄓㄨˇ 圖:ㄊㄨˊ 勢:ㄕˋ 出:ㄔㄨ 說:ㄕㄨㄛ 明:ㄇㄧㄥˊ 文:ㄨㄣˊ 字:ㄗˋ 注:ㄓㄨˋ 音:ㄧㄣ 版:ㄅㄢˇ 我:ㄨㄛˇ 你:ㄋㄧˇ 他:ㄊㄚ 她:ㄊㄚ 們:ㄇㄣ 這:ㄓㄜˋ 那:ㄋㄚˋ 什:ㄕㄣˊ 麼:ㄇㄜ 誰:ㄕㄟˊ 的:ㄉㄜ 了:ㄌㄜ 不:ㄅㄨˋ 有:ㄧㄡˇ 沒:ㄇㄟˊ 在:ㄗㄞˋ 和:ㄏㄢˋ 也:ㄧㄝˇ 都:ㄉㄡ 很:ㄏㄣˇ 最:ㄗㄨㄟˋ 更:ㄍㄥˋ 再:ㄗㄞˋ 就:ㄐㄧㄡˋ 會:ㄏㄨㄟˋ 能:ㄋㄥˊ 要:ㄧㄠˋ 想:ㄒㄧㄤˇ 知:ㄓ 道:ㄉㄠˋ 來:ㄌㄞˊ 去:ㄑㄩˋ 回:ㄏㄨㄟˊ 到:ㄉㄠˋ 上:ㄕㄤˋ 下:ㄒㄧㄚˋ 左:ㄗㄨㄛˇ 右:ㄧㄡˋ 前:ㄑㄧㄢˊ 後:ㄏㄡˋ 裡:ㄌㄧˇ 外:ㄨㄞˋ 中:ㄓㄨㄥ 間:ㄐㄧㄢ 邊:ㄅㄧㄢ 旁:ㄆㄤˊ 大:ㄉㄚˋ 小:ㄒㄧㄠˇ 多:ㄉㄨㄛ 少:ㄕㄠˇ 高:ㄍㄠ 低:ㄉㄧ 長:ㄔㄤˊ 短:ㄉㄨㄢˇ 快:ㄎㄨㄞˋ 慢:ㄇㄢˋ 好:ㄏㄠˇ 壞:ㄏㄨㄞˋ 新:ㄒㄧㄣ 舊:ㄐㄧㄡˋ 紅:ㄏㄨㄥˊ 黃:ㄏㄨㄤˊ 藍:ㄌㄢˊ 綠:ㄌㄩˋ 白:ㄅㄞˊ 黑:ㄏㄟ 色:ㄙㄜˋ 顏:ㄧㄢˊ 學:ㄒㄩㄝˊ 校:ㄒㄧㄠˋ 老:ㄌㄠˇ 師:ㄕ 同:ㄊㄨㄥˊ 生:ㄕㄥ 朋:ㄆㄥˊ 友:ㄧㄡˇ 家:ㄐㄧㄚ 人:ㄖㄣˊ 爸:ㄅㄚˋ 媽:ㄇㄚ 哥:ㄍㄜ 姐:ㄐㄧㄝˇ 弟:ㄉㄧˋ 妹:ㄇㄟˋ 爺:ㄧㄝˊ 奶:ㄋㄞˇ 男:ㄋㄢˊ 女:ㄋㄩˇ 孩:ㄏㄞˊ 子:ㄗˇ 頭:ㄊㄡˊ 臉:ㄌㄧㄢˇ 眼:ㄧㄢˇ 睛:ㄐㄧㄥ 耳:ㄦˇ 朵:ㄉㄨㄛˇ 鼻:ㄅㄧˊ 嘴:ㄗㄨㄟˇ 巴:ㄅㄚ 牙:ㄧㄚˊ 舌:ㄕㄜˊ 身:ㄕㄣ 體:ㄊㄧˇ 心:ㄒㄧㄣ 腳:ㄐㄧㄠˇ 腿:ㄊㄨㄟˇ 指:ㄓˇ 掌:ㄓㄤˇ 拳:ㄑㄩㄢˊ 臂:ㄅㄧˋ 肩:ㄐㄧㄢ 膀:ㄅㄤˇ 胸:ㄒㄩㄥ 吃:ㄔ 喝:ㄏㄜ 睡:ㄕㄨㄟˋ 覺:ㄐㄧㄠˋ 走:ㄗㄡˇ 跑:ㄆㄠˇ 跳:ㄊㄧㄠˋ 坐:ㄗㄨㄛˋ 站:ㄓㄢˋ 笑:ㄒㄧㄠˋ 哭:ㄎㄨ 說:ㄕㄨㄛ 聽:ㄊㄧㄥ 讀:ㄉㄨˊ 寫:ㄒㄧㄝˇ 畫:ㄏㄨㄚˋ 唱:ㄔㄤˋ 歌:ㄍㄜ 玩:ㄨㄢˊ 買:ㄇㄞˇ 賣:ㄇㄞˋ 給:ㄍㄟˇ 拿:ㄋㄚˊ 放:ㄈㄤˋ 開:ㄎㄞ 關:ㄍㄨㄢ 門:ㄇㄣˊ 窗:ㄔㄨㄤ 戶:ㄏㄨˋ 書:ㄕㄨ 筆:ㄅㄧˇ 紙:ㄓˇ 桌:ㄓㄨㄛ 椅:ㄧˇ 袋:ㄉㄞˋ 包:ㄅㄠ 衣:ㄧ 服:ㄈㄨˊ 鞋:ㄒㄧㄝˊ 帽:ㄇㄠˋ 水:ㄕㄨㄟˇ 茶:ㄔㄚˊ 飯:ㄈㄢˋ 菜:ㄘㄞˋ 果:ㄍㄨㄛˇ 蘋:ㄆㄧㄥˊ 香:ㄒㄧㄤ 蕉:ㄐㄧㄠ 牛:ㄋㄧㄡˊ 奶:ㄋㄞˇ 雞:ㄐㄧ 蛋:ㄉㄢˋ 魚:ㄩˊ 肉:ㄖㄡˋ 麵:ㄇㄧㄢˋ 天:ㄊㄧㄢ 氣:ㄑㄧˋ 雨:ㄩˇ 雪:ㄒㄩㄝˇ 風:ㄈㄥ 雲:ㄩㄣˊ 太:ㄊㄞˋ 陽:ㄧㄤˊ 月:ㄩㄝˋ 亮:ㄌㄧㄤˋ 星:ㄒㄧㄥ 山:ㄕㄢ 河:ㄏㄜˊ 海:ㄏㄞˇ 花:ㄏㄨㄚ 草:ㄘㄠˇ 樹:ㄕㄨˋ 葉:ㄧㄝˋ 鳥:ㄋㄧㄠˇ 狗:ㄍㄡˇ 貓:ㄇㄠ 豬:ㄓㄨ 馬:ㄇㄚˇ 羊:ㄧㄤˊ 兔:ㄊㄨˋ 熊:ㄒㄩㄥˊ 象:ㄒㄧㄤˋ 獅:ㄕ 虎:ㄏㄨˇ 猴:ㄏㄡˊ 今:ㄐㄧㄣ 明:ㄇㄧㄥˊ 昨:ㄗㄨㄛˊ 早:ㄗㄠˇ 晚:ㄨㄢˇ 夜:ㄧㄝˋ 時:ㄕˊ 分:ㄈㄣ 秒:ㄇㄧㄠˇ 週:ㄓㄡ 年:ㄋㄧㄢˊ 春:ㄔㄨㄣ 夏:ㄒㄧㄚˋ 秋:ㄑㄧㄡ 冬:ㄉㄨㄥ 冷:ㄌㄥˇ 熱:ㄖㄜˋ 暖:ㄋㄨㄢˇ 涼:ㄌㄧㄤˊ 晴:ㄑㄧㄥˊ 陰:ㄧㄣ 愛:ㄞˋ 喜:ㄒㄧˇ 歡:ㄏㄨㄢ 開:ㄎㄞ 心:ㄒㄧㄣ 快:ㄎㄨㄞˋ 樂:ㄌㄜˋ 難:ㄋㄢˊ 過:ㄍㄨㄛˋ 生:ㄕㄥ 氣:ㄑㄧˋ 害:ㄏㄞˋ 怕:ㄆㄚˋ 驚:ㄐㄧㄥ 訝:ㄧㄚˋ 勇:ㄩㄥˇ 敢:ㄍㄢˇ 聰:ㄘㄨㄥ 明:ㄇㄧㄥˊ 漂:ㄆㄧㄠˋ 亮:ㄌㄧㄤˋ 可:ㄎㄜˇ 愛:ㄞˋ 謝:ㄒㄧㄝˋ 對:ㄉㄨㄟˋ 起:ㄑㄧˇ 沒:ㄇㄟˊ 關:ㄍㄨㄢ 係:ㄒㄧˋ 再:ㄗㄞˋ 見:ㄐㄧㄢˋ 您:ㄋㄧㄣˊ 早:ㄗㄠˇ 安:ㄢ 午:ㄨˇ 晚:ㄨㄢˇ 問:ㄨㄣˋ 題:ㄊㄧˊ 回:ㄏㄨㄟˊ 答:ㄉㄚˊ 練:ㄌㄧㄢˋ 習:ㄒㄧˊ 測:ㄘㄜˋ 驗:ㄧㄢˋ 成:ㄔㄥˊ 績:ㄐㄧ 分:ㄈㄣ 數:ㄕㄨˋ 第:ㄉㄧˋ 次:ㄘˋ 每:ㄇㄟˇ 各:ㄍㄜˋ 全:ㄑㄩㄢˊ 部:ㄅㄨˋ 完:ㄨㄢˊ 成:ㄔㄥˊ 始:ㄕˇ 結:ㄐㄧㄝˊ 束:ㄕㄨˋ 準:ㄓㄨㄣˇ 備:ㄅㄟˋ 注:ㄓㄨˋ 意:ㄧˋ 小:ㄒㄧㄠˇ 心:ㄒㄧㄣ 仔:ㄗˇ 細:ㄒㄧˋ 認:ㄖㄣˋ 真:ㄓㄣ 努:ㄋㄨˇ 力:ㄌㄧˋ 加:ㄐㄧㄚ 油:ㄧㄡˊ 棒:ㄅㄤˋ 厲:ㄌㄧˋ 害:ㄏㄞˋ 聾:ㄌㄨㄥˊ 人:ㄖㄣˊ 聽:ㄊㄧㄥ 障:ㄓㄤˋ 礙:ㄞˋ 溝:ㄍㄡ 通:ㄊㄨㄥ 表:ㄅㄧㄠˇ 達:ㄉㄚˊ 意:ㄧˋ 思:ㄙ 動:ㄉㄨㄥˋ 作:ㄗㄨㄛˋ 方:ㄈㄤ 向:ㄒㄧㄤˋ 位:ㄨㄟˋ 置:ㄓˋ 形:ㄒㄧㄥˊ 狀:ㄓㄨㄤˋ 圓:ㄩㄢˊ 方:ㄈㄤ 三:ㄙㄢ 角:ㄐㄧㄠˇ 直:ㄓˊ 線:ㄒㄧㄢˋ 箭:ㄐㄧㄢˋ 頭:ㄊㄡˊ 指:ㄓˇ 示:ㄕˋ 以:ㄧˇ 下:ㄒㄧㄚˋ 列:ㄌㄧㄝˋ 敘:ㄒㄩˋ 述:ㄕㄨˋ 何:ㄏㄜˊ 者:ㄓㄜˇ 選:ㄒㄩㄢˇ 擇:ㄗㄜˊ 填:ㄊㄧㄢˊ 入:ㄖㄨˋ 空:ㄎㄨㄥˋ 格:ㄍㄜˊ 配:ㄆㄟˋ 連:ㄌㄧㄢˊ 線:ㄒㄧㄢˋ 圈:ㄑㄩㄢ 勾:ㄍㄡ 錯:ㄘㄨㄛˋ 對:ㄉㄨㄟˋ 與:ㄩˇ 或:ㄏㄨㄛˋ 及:ㄐㄧˊ 為:ㄨㄟˊ 因:ㄧㄣ 所:ㄙㄨㄛˇ 但:ㄉㄢˋ 如:ㄖㄨˊ 果:ㄍㄨㄛˇ 然:ㄖㄢˊ 後:ㄏㄡˋ 先:ㄒㄧㄢ 接:ㄐㄧㄝ 著:ㄓㄜ 最:ㄗㄨㄟˋ 後:ㄏㄡˋ 應:ㄧㄥ 該:ㄍㄞ 必:ㄅㄧˋ 須:ㄒㄩ 可:ㄎㄜˇ 以:ㄧˇ 不:ㄅㄨˋ 要:ㄧㄠˋ 別:ㄅㄧㄝˊ 讓:ㄖㄤˋ 使:ㄕˇ 用:ㄩㄥˋ 依:ㄧ 照:ㄓㄠˋ 根:ㄍㄣ 據:ㄐㄩˋ 例:ㄌㄧˋ 如:ㄖㄨˊ 像:ㄒㄧㄤˋ 一:ㄧ 樣:ㄧㄤˋ 不:ㄅㄨˋ 同:ㄊㄨㄥˊ 相:ㄒㄧㄤ 反:ㄈㄢˇ 近:ㄐㄧㄣˋ 遠:ㄩㄢˇ 東:ㄉㄨㄥ 西:ㄒㄧ 南:ㄋㄢˊ 北:ㄅㄟˇ 城:ㄔㄥˊ 市:ㄕˋ 鄉:ㄒㄧㄤ 村:ㄘㄨㄣ 路:ㄌㄨˋ 街:ㄐㄧㄝ 車:ㄔㄜ 站:ㄓㄢˋ 公:ㄍㄨㄥ 園:ㄩㄢˊ 醫:ㄧ 院:ㄩㄢˋ 商:ㄕㄤ 店:ㄉㄧㄢˋ 市:ㄕˋ 場:ㄔㄤˇ 圖:ㄊㄨˊ 書:ㄕㄨ 館:ㄍㄨㄢˇ 運:ㄩㄣˋ 動:ㄉㄨㄥˋ 場:ㄔㄤˇ 泳:ㄩㄥˇ 池:ㄔˊ 球:ㄑㄧㄡˊ 類:ㄌㄟˋ 足:ㄗㄨˊ 籃:ㄌㄢˊ 排:ㄆㄞˊ 羽:ㄩˇ 毛:ㄇㄠˊ 桌:ㄓㄨㄛ 球:ㄑㄧㄡˊ 樂:ㄩㄝˋ 器:ㄑㄧˋ 鋼:ㄍㄤ 琴:ㄑㄧㄣˊ 吉:ㄐㄧˊ 他:ㄊㄚ 鼓:ㄍㄨˇ 笛:ㄉㄧˊ 節:ㄐㄧㄝˊ 日:ㄖˋ 生:ㄕㄥ 日:ㄖˋ 禮:ㄌㄧˇ 物:ㄨˋ 卡:ㄎㄚˇ 片:ㄆㄧㄢˋ 照:ㄓㄠˋ 相:ㄒㄧㄤˋ 機:ㄐㄧ 電:ㄉㄧㄢˋ 話:ㄏㄨㄚˋ 腦:ㄋㄠˇ 視:ㄕˋ 影:ㄧㄥˇ 片:ㄆㄧㄢˋ 音:ㄧㄣ 樂:ㄩㄝˋ 歌:ㄍㄜ 曲:ㄑㄩˇ".split(" ").forEach(function(p){ var i = p.indexOf(":"); if (i > 0 && !(p.slice(0,i) in ZY)) ZY[p.slice(0,i)] = p.slice(i+1); });
+function zyArr(text, stored){
+  var chars = Array.from(text || "");
+  if (stored && stored.trim()){
+    var parts = stored.trim().split(/\s+/);
+    if (parts.length === chars.length) return parts.map(function(p){ return p === "-" ? "" : p; });
+  }
+  return chars.map(function(c){ return ZY[c] || ""; });
+}
+function zyText(text, stored){ return zyArr(text, stored).map(function(z){ return z || "-"; }).join(" "); }
+function rubyHTML(text, stored){
+  if (!state.settings.zhuyin) return esc(text);
+  var zs = zyArr(text, stored);
+  return Array.from(text || "").map(function(c, i){
+    if (c === "\n") return "<br>";
+    if (!zs[i]) return esc(c);
+    var tone = "", syms = [];
+    Array.from(zs[i]).forEach(function(s){
+      if ("ˊˇˋ˙".indexOf(s) >= 0) tone = s; else syms.push(s);
+    });
+    if (!syms.length) return esc(c);
+    return '<span class="zy"><span class="zy-main">' + esc(c) + '</span>' +
+      '<span class="zy-side" aria-hidden="true"><span class="zy-sym">' +
+      syms.map(function(s){ return "<span>" + esc(s) + "</span>"; }).join("") + "</span>" +
+      (tone ? '<span class="zy-tone' + (tone === "˙" ? " light" : "") + '">' + esc(tone) + "</span>" : "") +
+      "</span></span>";
+  }).join("");
+}
+function zyRowHTML(text, stored, inputId, previewId, label){
+  return '<div class="zhuyin-row"><span class="zhuyin-label">注音</span>' +
+    '<span class="zhuyin-preview" id="' + previewId + '">' + rubyHTML(text, stored) + "</span>" +
+    '<input class="zhuyin-input" id="' + inputId + '" aria-label="' + label + '" placeholder="輸入文字後自動帶入注音" value="' + esc(text ? zyText(text, stored) : "") + '" /></div>';
+}
+function correctIndex(q){
+  for (var i = 0; i < q.options.length; i++) if (q.options[i].id === q.correctOptionId) return i;
+  return -1;
+}
+function circleHTML(q, option){
+  if (!state.settings.circleVisible) return "";
+  var st = "empty", mark = "✓";
+  if (state.mode === "answer"){
+    if (state.revealed && option.id === q.correctOptionId) st = "correct";
+    else if (state.revealed && option.id === state.selectedId){ st = "wrong"; mark = "✕"; }
+    else if (option.id === state.selectedId) st = "selected";
+  }
+  return '<span aria-hidden="true" class="circle ' + state.settings.circlePosition + " " + st + '">' + mark + "</span>";
+}
+function placeholderHTML(letter, label){
+  return '<div class="placeholder">' +
+    '<svg width="54" height="54" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">' +
+    '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M3 18l5-5 4 4 3-3 6 6"/></svg>' +
+    (letter ? '<span class="big-letter">' + letter + "</span>" : "") +
+    (label ? '<span class="lbl">' + esc(label) + "</span>" : "") + "</div>";
+}
+
+function render(){
+  document.documentElement.style.setProperty("--circle-size", state.settings.circleSize + "px");
+  var q = cur();
+  var mode = state.mode;
+  var html = '<div class="wrap no-print">';
+
+  /* toolbar */
+  html += '<div class="toolbar"><div class="seg" role="group" aria-label="模式切換">';
+  [["edit","編輯題目"],["answer","作答預覽"],["print","列印考卷"]].forEach(function(m){
+    html += '<button type="button" data-act="mode" data-mode="' + m[0] + '" aria-pressed="' + (mode === m[0]) + '">' + m[1] + "</button>";
+  });
+  html += '</div><div class="seg" role="group" aria-label="注音版切換">' +
+    '<button type="button" data-act="zhuyin" data-on="0" aria-pressed="' + !state.settings.zhuyin + '">一般版</button>' +
+    '<button type="button" data-act="zhuyin" data-on="1" aria-pressed="' + state.settings.zhuyin + '">注音版</button></div>' +
+    '<div class="qnums" aria-label="題目切換">';
+  state.questions.forEach(function(qq, idx){
+    html += '<button type="button" class="qnum" data-act="goto" data-i="' + idx + '" aria-pressed="' + (idx === state.current) +
+      '" aria-label="第 ' + (idx + 1) + ' 題">' + (idx + 1) + "</button>";
+  });
+  html += '<button type="button" class="btn-primary" data-act="add-question">＋ 新增題目</button></div></div>';
+
+  html += '<p class="notice warn" role="note">網頁版不儲存：題目和圖片只在這個分頁裡，重新整理或關閉就會重置。做完請先到「列印考卷」下載 PDF，或按下方「匯出備份」存檔，下次用「匯入備份」讀回來。</p>';
+  if (state.notice) html += '<p class="notice err" role="status">' + esc(state.notice) + "</p>";
+  if (state.msg) html += '<p class="notice ' + (state.msgKind === "err" ? "err" : "ok") + '" id="msgBox" role="status">' + esc(state.msg) + "</p>";
+  if (state.settings.zhuyin && mode === "edit") html += '<p class="hint" style="margin-top:8px">注音顯示在每個國字右邊直排，二、三、四聲在注音中間，輕聲在上方。注音自動帶入常見字；每欄下方可改注音，字與字之間空一格，多音字直接改成正確讀音，沒有注音的字填「-」。</p>';
+
+  if (mode === "print"){
+    var pageStart = Math.floor(state.current / 6) * 6;
+    html += '<div class="print-bar"><div class="seg dark" role="group" aria-label="列印範圍">' +
+      '<button type="button" data-act="scope" data-scope="page" aria-pressed="' + (state.printScope === "page") + '">本頁 6 題</button>' +
+      '<button type="button" data-act="scope" data-scope="all" aria-pressed="' + (state.printScope === "all") + '">全部 ' + state.questions.length + " 題</button></div>" +
+      "<p>一張 A4 直式排 6 題（2 欄 × 3 列），超過 6 題自動分頁。列印時選 A4、直式、邊界「無」、縮放 100%，剛好一頁一張。</p></div>" +
+      '<div class="print-actions">' +
+      '<button type="button" class="btn-primary btn-big" id="pdfBtn" data-act="download-pdf"' + (state.pdfBusy ? " disabled" : "") + ">" +
+      (state.pdfBusy ? "正在產生 PDF…" : "直接下載 PDF") + "</button>" +
+      (state.pdfReady && pdfUrl && state.pdfSig === pdfSignature()
+        ? '<a class="dl-link" id="pdfDlLink" data-fresh="pdf" href="' + pdfUrl + '" download="手語考卷.pdf">點這裡下載 PDF</a>' +
+          (canSharePdf() ? '<button type="button" class="btn btn-big" id="pdfShareBtn" data-act="share-pdf">儲存到檔案／分享 PDF</button>' : "")
+        : "") +
+      '<button type="button" class="btn btn-big" data-act="download-sheet">下載考卷檔 HTML（列印備用）</button>' +
+      (state.sheetReady && sheetUrl ? '<a class="dl-link" data-fresh="sheet" href="' + sheetUrl + '" download="手語考卷.html">點這裡下載考卷檔 HTML</a>' : "") +
+      '<span class="hint">按「直接下載 PDF」幾秒內就會產生好 A4 PDF，不用再按 Ctrl+P。手機如果沒有自動下載，點出現的「點這裡下載 PDF」，或按「儲存到檔案／分享 PDF」存起來。HTML 考卷檔是備用：下載後用瀏覽器開啟再列印。下方就是考卷預覽。</span></div>';
+  } else {
+    html += renderBoard(q);
+    html += (mode === "edit") ? renderEditFooter(q) : renderAnswerFooter(q);
+  }
+
+  html += '<div class="action-row">' +
+    '<button type="button" class="btn" data-act="export">匯出備份（存檔）</button>' +
+    '<button type="button" class="btn" data-act="import">匯入備份（讀檔）</button>' +
+    '<button type="button" class="btn" data-act="toggle-import-paste" aria-pressed="' + state.importPanel + '">貼上備份文字匯入</button>' +
+    '<span class="hint">備份包含全部題目、圖片、圈圈與選項顯示設定。下載被擋時可用複製文字存起來。</span></div>';
+  if (state.backupPanel){
+    html += '<section class="backup-panel" aria-label="備份下載與複製">' +
+      "<p>備份已準備好。如果沒有自動下載，請點「點這裡下載備份檔」；下載還是被擋，就按「複製備份文字」，貼到記事本或訊息裡存起來，下次用「貼上備份文字匯入」讀回來。</p>" +
+      '<div class="action-row" style="margin-top:0">' +
+      (backupUrl ? '<a class="dl-link" data-fresh="backup" href="' + backupUrl + '" download="手語選擇題備份.json">點這裡下載備份檔</a>' : "") +
+      '<button type="button" class="btn" data-act="copy-backup">複製備份文字</button>' +
+      '<button type="button" class="btn" data-act="close-backup">關閉</button></div>' +
+      '<textarea class="backup-text" id="backupText" readonly aria-label="備份文字，可全選複製" style="margin-top:10px">' + esc(backupJson) + "</textarea></section>";
+  }
+  if (state.importPanel){
+    html += '<section class="backup-panel" aria-label="貼上備份文字匯入">' +
+      "<p>把之前複製的備份文字整段貼在下面，再按「匯入這段備份」。</p>" +
+      '<textarea class="backup-text" id="importText" aria-label="貼上備份文字" placeholder="在這裡貼上備份文字…">' + esc(state.importText) + "</textarea>" +
+      '<div class="action-row"><button type="button" class="btn-primary" data-act="import-paste">匯入這段備份</button>' +
+      '<button type="button" class="btn" data-act="toggle-import-paste">取消</button></div></section>';
+  }
+
+  html += "</div>";
+  app.innerHTML = html;
+  renderSheet();
+}
+
+function renderBoard(q){
+  var mode = state.mode, edit = mode === "edit";
+  var html = '<section class="board"><div class="qhead"><span class="num">' + (state.current + 1) + '.</span>';
+  if (edit){
+    html += '<input class="qtitle-input" id="titleInput" aria-label="題目文字" placeholder="輸入題目…" value="' + esc(q.title) + '" />';
+  } else {
+    html += '<h1 class="qtitle">' + (q.title ? rubyHTML(q.title, q.titleZhuyin) : esc("（未輸入題目）")) + "</h1>";
+  }
+  html += "</div>";
+  if (edit && state.settings.zhuyin) html += zyRowHTML(q.title, q.titleZhuyin, "titleZhuyinInput", "titleZyPreview", "題目注音，可修正多音字");
+  html += '<div class="qgrid"><div>';
+
+  /* main image */
+  html += '<div class="main-img' + (q.mainImage ? "" : " empty") + (edit ? " clickable" : "") + '" id="mainImg"' +
+    (edit ? ' role="button" tabindex="0" aria-label="主圖區，點選或拖曳上傳主圖"' : "") + ">" +
+    (q.mainImage
+      ? '<img class="fill-img" src="' + esc(q.mainImage) + '" alt="題目主圖" />'
+      : placeholderHTML("", edit ? "拖曳主圖到這裡，或點選上傳" : "主圖")) + "</div>";
+  if (edit){
+    html += '<div class="row-btns"><button type="button" class="small" data-act="upload-main">' +
+      (q.mainImage ? "更換主圖" : "上傳主圖") + "</button>" +
+      (q.mainImage ? '<button type="button" class="small" data-act="remove-main">移除主圖</button>' : "") + "</div>" +
+      '<textarea class="desc-input" id="descInput" aria-label="主圖文字說明" rows="3" ' +
+      'placeholder="輸入說明…（例如：請看主圖的手勢，選出正確打法）">' + esc(q.description) + "</textarea>" +
+      (state.settings.zhuyin ? zyRowHTML(q.description, q.descriptionZhuyin, "descZhuyinInput", "descZyPreview", "說明注音，可修正多音字") : "");
+  } else if (q.description){
+    html += '<p class="desc-text">' + rubyHTML(q.description, q.descriptionZhuyin) + "</p>";
+  }
+  html += "</div><div>";
+
+  /* options: per-question direction — vertical side-by-side tall, horizontal stacked wide */
+  var optLayout = q.optionLayout === "horizontal" ? "horizontal" : "vertical";
+  if (edit){
+    html += '<div class="layout-row"><span class="layout-title">選項顯示</span>' +
+      '<div class="seg" role="group" aria-label="選項顯示方向">' +
+      '<button type="button" data-act="option-layout" data-layout="vertical" aria-pressed="' + (optLayout === "vertical") + '">直式（並排）</button>' +
+      '<button type="button" data-act="option-layout" data-layout="horizontal" aria-pressed="' + (optLayout === "horizontal") + '">橫式（上下）</button></div>' +
+      '<span class="hint">單一畫面用直式；三個步驟的橫圖用橫式，選項上下排、每格變寬。</span></div>';
+  }
+  html += '<div class="opts layout-' + optLayout + " count-" + q.options.length + (q.options.length > 4 ? " many" : "") + '">';
+  q.options.forEach(function(option, i){
+    var letter = LETTERS[i] || String(i + 1);
+    var cls = "opt";
+    if (mode === "answer" && state.revealed && option.id === q.correctOptionId) cls += " good";
+    else if (mode === "answer" && state.revealed && option.id === state.selectedId) cls += " bad";
+    else if (mode === "answer" && option.id === state.selectedId) cls += " sel";
+    var inner = '<div class="opt-img' + (edit ? " clickable" : "") + '" data-opt-img="' + option.id + '">' +
+      (option.image
+        ? '<img class="fill-img" src="' + esc(option.image) + '" alt="選項 ' + letter + ' 手語圖" draggable="false" />'
+        : placeholderHTML(letter, edit ? "點選或拖曳上傳圖片" : "")) +
+      '<span class="letter-badge">' + letter + "</span>" + circleHTML(q, option) + "</div>";
+    if (edit){
+      var isCorrect = q.correctOptionId === option.id;
+      inner += '<div class="opt-body">' +
+        '<input class="caption-input" data-caption="' + option.id + '" aria-label="選項 ' + letter + ' 說明文字" ' +
+        'placeholder="說明文字（可留空）" value="' + esc(option.caption) + '" />' +
+        (state.settings.zhuyin
+          ? '<span class="zhuyin-preview" data-zy-preview="' + option.id + '">' + rubyHTML(option.caption, option.captionZhuyin) + "</span>" +
+            '<input class="zhuyin-input" data-caption-zhuyin="' + option.id + '" aria-label="選項 ' + letter + ' 注音，可修正多音字" value="' + esc(zyText(option.caption, option.captionZhuyin)) + '" />'
+          : "") +
+        '<div class="row-btns">' +
+        '<button type="button" class="small" data-act="upload-opt" data-id="' + option.id + '" aria-label="選項 ' + letter + (option.image ? " 更換圖片" : " 上傳圖片") + '">' + (option.image ? "更換圖片" : "上傳圖片") + "</button>" +
+        (option.image ? '<button type="button" class="small" data-act="remove-opt-img" data-id="' + option.id + '" aria-label="選項 ' + letter + ' 移除圖片">移除圖片</button>' : "") +
+        '<button type="button" class="small' + (isCorrect ? " correct-on" : "") + '" data-act="set-correct" data-id="' + option.id +
+          '" aria-pressed="' + isCorrect + '" aria-label="把選項 ' + letter + ' 設為正確答案">' + (isCorrect ? "✓ 正確答案" : "設為正確答案") + "</button>" +
+        '<button type="button" class="small" data-act="move-opt" data-id="' + option.id + '" data-dir="-1" aria-label="選項 ' + letter + ' 往前移"' + (i === 0 ? " disabled" : "") + ">←</button>" +
+        '<button type="button" class="small" data-act="move-opt" data-id="' + option.id + '" data-dir="1" aria-label="選項 ' + letter + ' 往後移"' + (i === q.options.length - 1 ? " disabled" : "") + ">→</button>" +
+        '<span class="small" draggable="true" data-drag-handle="' + option.id + '" role="button" tabindex="0" aria-label="拖曳排序選項 ' + letter + '" title="拖曳排序" style="cursor:grab;user-select:none;display:inline-flex;align-items:center">⠿ 拖曳</span>' +
+        '<button type="button" class="small rose" data-act="delete-opt" data-id="' + option.id + '" aria-label="刪除選項 ' + letter + '"' +
+          (q.options.length <= 2 ? " disabled" : "") + ">刪除選項</button>" +
+        "</div></div>";
+      html += '<div class="' + cls + '">' + inner + "</div>";
+    } else {
+      if (option.caption) inner += '<div class="caption-text">' + rubyHTML(option.caption, option.captionZhuyin) + "</div>";
+      html += '<button type="button" class="' + cls + '" data-act="pick" data-id="' + option.id +
+        '" aria-pressed="' + (state.selectedId === option.id) + '" aria-label="選擇選項 ' + letter +
+        (option.caption ? "：" + esc(option.caption) : "") + '">' + inner + "</button>";
+    }
+  });
+  html += "</div>";
+  if (edit && q.options.length < 6){
+    html += '<button type="button" class="add-opt" data-act="add-opt">＋ 新增選項（目前 ' + q.options.length + " 個，最多 6 個）</button>";
+  }
+  html += "</div></div></section>";
+  return html;
+}
+
+function renderEditFooter(q){
+  var s = state.settings, ci = correctIndex(q);
+  var html = '<section class="panel" aria-label="作答圈圈設定"><span class="panel-title">作答小圈圈</span>' +
+    '<label>大小 <input type="range" id="circleRange" min="14" max="44" step="1" value="' + s.circleSize +
+    '" aria-label="作答圈圈大小" /> <span id="circleSizeLabel" style="min-width:52px">' + s.circleSize + "px</span></label>" +
+    '<div class="seg" role="group" aria-label="圈圈位置">' +
+    '<button type="button" data-act="circle-pos" data-pos="left" aria-pressed="' + (s.circlePosition === "left") + '">左下角</button>' +
+    '<button type="button" data-act="circle-pos" data-pos="right" aria-pressed="' + (s.circlePosition === "right") + '">右下角</button></div>' +
+    '<button type="button" class="btn" data-act="circle-visible" aria-pressed="' + s.circleVisible + '">' +
+    (s.circleVisible ? "隱藏圈圈" : "顯示圈圈") + "</button>" +
+    '<span class="hint">小圈圈貼在角落、半透明，不會擋住手勢和紅色箭頭。</span></section>';
+
+  html += '<div class="action-row"><button type="button" class="btn" data-act="copy-question">複製本題</button>';
+  if (state.confirmDelete){
+    html += '<button type="button" class="btn-danger" data-act="delete-question"' +
+      (state.questions.length <= 1 ? " disabled" : "") + ">確定刪除第 " + (state.current + 1) + " 題</button>" +
+      '<button type="button" class="btn" data-act="cancel-delete">取消</button>';
+  } else {
+    html += '<button type="button" class="btn" style="color:#be123c" data-act="ask-delete"' +
+      (state.questions.length <= 1 ? " disabled" : "") + ">刪除本題</button>";
+  }
+  html += ci < 0
+    ? '<span class="status-warn">尚未設定正確答案，作答預覽就不會判對錯。</span>'
+    : '<span class="status-ok">正確答案：選項 ' + LETTERS[ci] + "</span>";
+  html += "</div>";
+  return html;
+}
+
+function renderAnswerFooter(q){
+  var ci = correctIndex(q);
+  var msg;
+  if (!state.selectedId) msg = "點一個選項作答";
+  else if (!state.revealed){
+    var selIdx = q.options.findIndex(function(o){ return o.id === state.selectedId; });
+    msg = "已選 " + (LETTERS[selIdx] || "") + "，按「看答案」公布";
+  }
+  else if (ci < 0) msg = "老師尚未設定正確答案";
+  else if (state.selectedId === q.correctOptionId) msg = "答對了！";
+  else msg = "再想一想，正確答案是 " + LETTERS[ci];
+  return '<div class="action-row">' +
+    '<button type="button" class="btn" data-act="prev"' + (state.current === 0 ? " disabled" : "") + ">← 上一題</button>" +
+    '<button type="button" class="btn" data-act="next"' + (state.current >= state.questions.length - 1 ? " disabled" : "") + ">下一題 →</button>" +
+    '<button type="button" class="btn-primary" data-act="reveal"' + ((!state.selectedId || state.revealed) ? " disabled" : "") + ">看答案</button>" +
+    '<button type="button" class="btn" data-act="retry">重新作答</button>' +
+    '<span class="answer-status" role="status">' + esc(msg) + "</span></div>";
+}
+
+/* ---- A4 sheet (print mode on screen; always the only printed thing) ---- */
+function sheetQuestions(){
+  if (state.printScope === "page"){
+    var start = Math.floor(state.current / 6) * 6;
+    return { list: state.questions.slice(start, start + 6), start: start };
+  }
+  return { list: state.questions, start: 0 };
+}
+function renderSheet(){
+  var data = sheetQuestions();
+  var pages = [];
+  for (var i = 0; i < data.list.length; i += 6) pages.push(data.list.slice(i, i + 6));
+  if (!pages.length) pages.push([]);
+  var circlePx = Math.min(state.settings.circleSize, 22);
+  var circleCqw = (circlePx / 7.94).toFixed(2) + "cqw";
+  var html = '<div class="sheet-wrap' + (state.mode === "print" ? "" : " sheet-hidden") + '">';
+  pages.forEach(function(pageQs, pageIdx){
+    html += '<section class="a4-sheet' + (state.settings.zhuyin ? " zhuyin" : "") + '"><h2>' + rubyHTML("手語考卷", "") + '</h2>' +
+      '<div class="sheet-fields"><span>' + rubyHTML("姓名", "") + '：＿＿＿＿＿＿</span><span>' + rubyHTML("班級", "") + '：＿＿＿＿</span>' +
+      "<span>" + rubyHTML("座號", "") + "：＿＿＿＿</span><span>" + rubyHTML("日期", "") + "：＿＿＿＿＿＿</span></div>" +
+      '<div class="sheet-grid">';
+    pageQs.forEach(function(q, qi){
+      var number = data.start + pageIdx * 6 + qi + 1;
+      var hasLeft = Boolean(q.mainImage || q.description);
+      html += '<article class="sheet-q"><h3>' + number + ". " + (q.title ? rubyHTML(q.title, q.titleZhuyin) : rubyHTML("哪一個是手語的打法？", "")) + "</h3>" +
+        '<div class="sheet-q-body' + (hasLeft ? " with-left" : "") + '">';
+      if (hasLeft){
+        html += '<div class="sheet-left">' +
+          (q.mainImage ? '<div class="sheet-main"><img class="fill-img" src="' + esc(q.mainImage) + '" alt="第 ' + number + ' 題主圖" /></div>' : "") +
+          (q.description ? '<p class="sheet-desc">' + rubyHTML(q.description, q.descriptionZhuyin) + "</p>" : "") + "</div>";
+      }
+      html += '<div class="sheet-opts layout-' + (q.optionLayout === "horizontal" ? "horizontal" : "vertical") + (q.options.length > 4 ? " many" : "") + '">';
+      q.options.forEach(function(option, oi){
+        var letter = LETTERS[oi] || String(oi + 1);
+        html += '<div class="sheet-opt"><div class="sheet-opt-img">' +
+          (option.image
+            ? '<img class="fill-img" src="' + esc(option.image) + '" alt="第 ' + number + " 題選項 " + letter + '" />'
+            : '<div class="sheet-ph">' + letter + "</div>") +
+          '<span class="sheet-badge">' + letter + "</span>" +
+          (state.settings.circleVisible
+            ? '<span aria-hidden="true" class="sheet-circle ' + state.settings.circlePosition +
+              '" style="width:' + circleCqw + ";height:" + circleCqw + '"></span>'
+            : "") +
+          "</div>" +
+          (option.caption ? '<div class="sheet-caption">' + rubyHTML(option.caption, option.captionZhuyin) + "</div>" : "") +
+          "</div>";
+      });
+      html += "</div></div></article>";
+    });
+    html += "</div></section>";
+  });
+  html += "</div>";
+  sheetRoot.innerHTML = html;
+}
+
+/* ---- interactions ---- */
+function switchTo(idx){
+  state.current = Math.max(0, Math.min(idx, state.questions.length - 1));
+  state.selectedId = null; state.revealed = false; state.confirmDelete = false;
+  render();
+}
+function openPicker(target){ uploadTarget = target; fileInput.click(); }
+
+var ALLOWED = ["image/png","image/jpeg","image/gif","image/webp"];
+function handleFile(file, target){
+  if (!file) return;
+  if (ALLOWED.indexOf(file.type) < 0){
+    state.notice = "只接受 PNG、JPG、GIF 或 WebP 圖片。"; render(); return;
+  }
+  var done = function(dataUrl){
+    var q = cur();
+    if (target.kind === "main") q.mainImage = dataUrl;
+    else q.options.forEach(function(o){ if (o.id === target.id) o.image = dataUrl; });
+    state.notice = ""; render();
+  };
+  var readOriginal = function(){
+    var r = new FileReader();
+    r.onload = function(){ done(String(r.result)); };
+    r.onerror = function(){ state.notice = "圖片讀取失敗，請換一張再試。"; render(); };
+    r.readAsDataURL(file);
+  };
+  /* shrink big photos/diagrams on upload: a cell on the A4 sheet is only a
+     few cm wide, so 1280px is plenty and keeps PDF export fast on phones */
+  if (file.size <= 350000){ readOriginal(); return; }
+  var shrink = function(src, w, h){
+    try {
+      var scale = Math.min(1, 1280 / Math.max(w, h));
+      var canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round(w * scale));
+      canvas.height = Math.max(1, Math.round(h * scale));
+      var ctx = canvas.getContext("2d");
+      if (!ctx){ readOriginal(); return; }
+      ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(src, 0, 0, canvas.width, canvas.height);
+      done(canvas.toDataURL("image/jpeg", 0.87));
+    } catch (err){ readOriginal(); }
+  };
+  if (window.createImageBitmap){
+    createImageBitmap(file).then(function(bitmap){
+      shrink(bitmap, bitmap.width, bitmap.height);
+      if (bitmap.close) bitmap.close();
+    }).catch(readOriginal);
+  } else {
+    var objUrl = URL.createObjectURL(file);
+    var img = new Image();
+    img.onload = function(){ shrink(img, img.naturalWidth, img.naturalHeight); URL.revokeObjectURL(objUrl); };
+    img.onerror = function(){ URL.revokeObjectURL(objUrl); readOriginal(); };
+    img.src = objUrl;
+  }
+}
+fileInput.addEventListener("change", function(){
+  var file = fileInput.files && fileInput.files[0];
+  fileInput.value = "";
+  if (file) handleFile(file, uploadTarget);
+});
+
+function moveOption(id, dir){
+  var q = cur();
+  var idx = q.options.findIndex(function(o){ return o.id === id; });
+  var t = idx + dir;
+  if (idx < 0 || t < 0 || t >= q.options.length) return;
+  var moved = q.options.splice(idx, 1)[0];
+  q.options.splice(t, 0, moved);
+  render();
+}
+function reorderOption(dragId, targetId){
+  if (!dragId || dragId === targetId) return;
+  var q = cur();
+  var from = q.options.findIndex(function(o){ return o.id === dragId; });
+  var to = q.options.findIndex(function(o){ return o.id === targetId; });
+  if (from < 0 || to < 0) return;
+  var moved = q.options.splice(from, 1)[0];
+  q.options.splice(to, 0, moved);
+  render();
+}
+
+app.addEventListener("click", function(e){
+  var fresh = e.target.closest && e.target.closest("[data-fresh]");
+  if (fresh){
+    if (fresh.getAttribute("data-fresh") === "pdf") return;
+    if (fresh.getAttribute("data-fresh") === "sheet") fresh.href = makeSheetUrl();
+    else {
+      fresh.href = makeBackupUrl();
+      var bt = document.getElementById("backupText"); if (bt) bt.value = backupJson;
+    }
+    return;
+  }
+  var el = e.target.closest("[data-act]");
+  var mainImg = e.target.closest("#mainImg");
+  var optImg = e.target.closest("[data-opt-img]");
+  if (!el){
+    if (state.mode === "edit" && mainImg) openPicker({ kind: "main" });
+    else if (state.mode === "edit" && optImg) openPicker({ kind: "option", id: optImg.getAttribute("data-opt-img") });
+    return;
+  }
+  var act = el.getAttribute("data-act"), id = el.getAttribute("data-id"), q = cur();
+  switch (act){
+    case "mode":
+      state.mode = el.getAttribute("data-mode");
+      state.selectedId = null; state.revealed = false; render(); break;
+    case "goto": switchTo(Number(el.getAttribute("data-i"))); break;
+    case "add-question":
+      state.questions.push(blankQuestion());
+      switchTo(state.questions.length - 1); state.mode = "edit"; render(); break;
+    case "zhuyin": state.settings.zhuyin = el.getAttribute("data-on") === "1"; render(); break;
+    case "scope": state.printScope = el.getAttribute("data-scope"); render(); break;
+    case "option-layout":
+      q.optionLayout = el.getAttribute("data-layout") === "horizontal" ? "horizontal" : "vertical";
+      render(); break;
+    case "upload-main": openPicker({ kind: "main" }); break;
+    case "remove-main": q.mainImage = null; render(); break;
+    case "upload-opt": openPicker({ kind: "option", id: id }); break;
+    case "remove-opt-img":
+      q.options.forEach(function(o){ if (o.id === id) o.image = null; }); render(); break;
+    case "set-correct":
+      q.correctOptionId = (q.correctOptionId === id) ? null : id; render(); break;
+    case "move-opt": moveOption(id, Number(el.getAttribute("data-dir"))); break;
+    case "delete-opt":
+      q.options = q.options.filter(function(o){ return o.id !== id; });
+      if (q.correctOptionId === id) q.correctOptionId = null;
+      render(); break;
+    case "add-opt": if (q.options.length < 6){ q.options.push(blankOption()); render(); } break;
+    case "circle-pos": state.settings.circlePosition = el.getAttribute("data-pos"); render(); break;
+    case "circle-visible": state.settings.circleVisible = !state.settings.circleVisible; render(); break;
+    case "copy-question": {
+      var copy = JSON.parse(JSON.stringify(q));
+      copy.id = uid();
+      var oldCorrect = q.correctOptionId;
+      copy.options.forEach(function(o){
+        var wasCorrect = o.id === oldCorrect;
+        o.id = uid();
+        if (wasCorrect) copy.correctOptionId = o.id;
+      });
+      if (!oldCorrect) copy.correctOptionId = null;
+      state.questions.splice(state.current + 1, 0, copy);
+      switchTo(state.current + 1); break;
+    }
+    case "ask-delete": state.confirmDelete = true; render(); break;
+    case "cancel-delete": state.confirmDelete = false; render(); break;
+    case "delete-question":
+      if (state.questions.length > 1){
+        state.questions.splice(state.current, 1);
+        switchTo(Math.min(state.current, state.questions.length - 1));
+      }
+      break;
+    case "pick": if (!state.revealed){ state.selectedId = id; render(); } break;
+    case "prev": switchTo(state.current - 1); break;
+    case "next": switchTo(state.current + 1); break;
+    case "reveal": state.revealed = true; render(); break;
+    case "retry": state.selectedId = null; state.revealed = false; render(); break;
+    case "download-pdf": downloadPdf(); break;
+    case "share-pdf": sharePdf(); break;
+    case "download-sheet": downloadSheet(); break;
+    case "export": exportBackup(); break;
+    case "copy-backup": copyBackup(); break;
+    case "close-backup": state.backupPanel = false; render(); break;
+    case "toggle-import-paste":
+      state.importPanel = !state.importPanel; if (state.importPanel) state.backupPanel = false; render(); break;
+    case "import-paste": importFromText(state.importText); break;
+    case "import": importInput.click(); break;
+  }
+});
+
+/* text fields: update state without re-rendering (keeps focus/caret) */
+app.addEventListener("input", function(e){
+  if (e.target.id === "importText"){ state.importText = e.target.value; return; }
+  var q = cur();
+  function refreshZy(inputId, previewId, text, stored){
+    var inp = document.getElementById(inputId), prev = document.getElementById(previewId);
+    if (inp) inp.value = zyText(text, stored);
+    if (prev) prev.innerHTML = rubyHTML(text, stored);
+  }
+  if (e.target.id === "titleInput"){ q.title = e.target.value; refreshZy("titleZhuyinInput","titleZyPreview",q.title,q.titleZhuyin); renderSheet(); }
+  else if (e.target.id === "titleZhuyinInput"){ q.titleZhuyin = e.target.value; var tp=document.getElementById("titleZyPreview"); if(tp) tp.innerHTML=rubyHTML(q.title,q.titleZhuyin); renderSheet(); }
+  else if (e.target.id === "descInput"){ q.description = e.target.value; refreshZy("descZhuyinInput","descZyPreview",q.description,q.descriptionZhuyin); renderSheet(); }
+  else if (e.target.id === "descZhuyinInput"){ q.descriptionZhuyin = e.target.value; var dp=document.getElementById("descZyPreview"); if(dp) dp.innerHTML=rubyHTML(q.description,q.descriptionZhuyin); renderSheet(); }
+  else if (e.target.hasAttribute && e.target.hasAttribute("data-caption-zhuyin")){
+    var zid = e.target.getAttribute("data-caption-zhuyin");
+    q.options.forEach(function(o){ if (o.id === zid) o.captionZhuyin = e.target.value; });
+    var zp = app.querySelector('[data-zy-preview="' + zid + '"]');
+    var zo = q.options.filter(function(o){ return o.id === zid; })[0];
+    if (zp && zo) zp.innerHTML = rubyHTML(zo.caption, zo.captionZhuyin);
+    renderSheet();
+  }
+  else if (e.target.hasAttribute && e.target.hasAttribute("data-caption")){
+    var id = e.target.getAttribute("data-caption");
+    q.options.forEach(function(o){ if (o.id === id) o.caption = e.target.value; });
+    var co = q.options.filter(function(o){ return o.id === id; })[0];
+    var ci2 = app.querySelector('[data-caption-zhuyin="' + id + '"]');
+    var cp = app.querySelector('[data-zy-preview="' + id + '"]');
+    if (ci2 && co) ci2.value = zyText(co.caption, co.captionZhuyin);
+    if (cp && co) cp.innerHTML = rubyHTML(co.caption, co.captionZhuyin);
+    renderSheet();
+  } else if (e.target.id === "circleRange"){
+    state.settings.circleSize = Number(e.target.value);
+    document.documentElement.style.setProperty("--circle-size", state.settings.circleSize + "px");
+    var lbl = document.getElementById("circleSizeLabel");
+    if (lbl) lbl.textContent = state.settings.circleSize + "px";
+    renderSheet();
+  }
+});
+
+/* drag & drop: files onto main/option images; handle drag to reorder */
+app.addEventListener("dragstart", function(e){
+  var h = e.target.closest && e.target.closest("[data-drag-handle]");
+  if (h){ dragOptionId = h.getAttribute("data-drag-handle"); }
+});
+app.addEventListener("dragend", function(){ dragOptionId = null; });
+app.addEventListener("dragover", function(e){
+  if (state.mode !== "edit") return;
+  var zone = e.target.closest && (e.target.closest("#mainImg") || e.target.closest("[data-opt-img]"));
+  if (zone){ e.preventDefault(); zone.classList.add("dragover"); }
+});
+app.addEventListener("dragleave", function(e){
+  var zone = e.target.closest && (e.target.closest("#mainImg") || e.target.closest("[data-opt-img]"));
+  if (zone) zone.classList.remove("dragover");
+});
+app.addEventListener("drop", function(e){
+  if (state.mode !== "edit") return;
+  var mainImg = e.target.closest && e.target.closest("#mainImg");
+  var optImg = e.target.closest && e.target.closest("[data-opt-img]");
+  if (!mainImg && !optImg) return;
+  e.preventDefault();
+  (mainImg || optImg).classList.remove("dragover");
+  var file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+  if (file){
+    handleFile(file, mainImg ? { kind: "main" } : { kind: "option", id: optImg.getAttribute("data-opt-img") });
+  } else if (optImg && dragOptionId){
+    reorderOption(dragOptionId, optImg.getAttribute("data-opt-img"));
+    dragOptionId = null;
+  }
+});
+app.addEventListener("keydown", function(e){
+  if (state.mode === "edit" && e.target.id === "mainImg" && (e.key === "Enter" || e.key === " ")){
+    e.preventDefault(); openPicker({ kind: "main" });
+  }
+});
+
+/* ---- backup export / import (the web version keeps nothing server-side) ---- */
+function tryAutoDownload(url, filename){
+  var a = document.createElement("a");
+  a.href = url; a.download = filename;
+  document.body.appendChild(a); a.click(); a.remove();
+}
+function makeBackupUrl(){
+  var payload = { app: "sign-language-quiz-web", version: 1,
+    settings: state.settings, questions: state.questions };
+  backupJson = JSON.stringify(payload);
+  if (backupUrl) URL.revokeObjectURL(backupUrl);
+  backupUrl = URL.createObjectURL(new Blob([backupJson], { type: "application/json" }));
+  return backupUrl;
+}
+function exportBackup(){
+  makeBackupUrl();
+  state.backupPanel = true; state.importPanel = false;
+  state.msg = "備份已準備好：如果沒有自動下載，請點下方「點這裡下載備份檔」，或按「複製備份文字」存起來。";
+  state.msgKind = "ok";
+  render();
+  tryAutoDownload(backupUrl, "手語選擇題備份.json");
+}
+function copyBackup(){
+  makeBackupUrl();
+  function done(ok){
+    state.msg = ok ? "備份文字已複製，貼到記事本或訊息裡存起來，下次用「貼上備份文字匯入」讀回來。"
+                   : "自動複製失敗，請點下方文字框全選後手動複製。";
+    state.msgKind = ok ? "ok" : "err"; render();
+    if (!ok){ var t = document.getElementById("backupText"); if (t){ t.focus(); t.select(); } }
+  }
+  function fallback(){
+    var t = document.getElementById("backupText");
+    var ok = false;
+    if (t){ t.focus(); t.select(); try { ok = document.execCommand("copy"); } catch (err) { ok = false; } }
+    done(ok);
+  }
+  if (navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(backupJson).then(function(){ done(true); }, fallback);
+  } else fallback();
+}
+function makeSheetUrl(){
+  renderSheet();
+  var css = document.querySelector("style").textContent;
+  var sheetHtml = sheetRoot.innerHTML.replace("sheet-wrap sheet-hidden", "sheet-wrap");
+  var doc = "<!doctype html><html lang=\"zh-Hant\"><head><meta charset=\"utf-8\" />" +
+    "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\" /><title>手語考卷</title>" +
+    "<style>" + css + "</style></head><body>" +
+    '<p class="no-print" style="max-width:794px;margin:16px auto;padding:12px 16px;font-family:sans-serif;font-size:16px;font-weight:700;line-height:1.6;background:#fef3c7;border:2px solid #f59e0b;border-radius:12px">這是考卷檔。用瀏覽器開啟後按 Ctrl+P／⌘P（手機：分享 → 列印），選 A4、直式、邊界「無」、縮放 100%，即可列印或存成 PDF。</p>' +
+    sheetHtml + "</body></html>";
+  if (sheetUrl) URL.revokeObjectURL(sheetUrl);
+  sheetUrl = URL.createObjectURL(new Blob([doc], { type: "text/html" }));
+  return sheetUrl;
+}
+function downloadSheet(){
+  makeSheetUrl();
+  state.sheetReady = true;
+  state.msg = "HTML 考卷檔已準備好：如果沒有自動下載，請點「點這裡下載考卷檔 HTML」，下載後用瀏覽器開啟再列印。想要 PDF 請按「直接下載 PDF」。";
+  state.msgKind = "ok";
+  render();
+  tryAutoDownload(sheetUrl, "手語考卷.html");
+}
+/* ---- direct PDF download: redraw the A4 sheet on canvas, assemble a PDF ---- */
+function pdfSignature(){
+  /* cheap fingerprint: never stringify/hash the base64 images themselves,
+     that froze phones for seconds after every PDF was made */
+  var start = state.printScope === "page" ? Math.floor(state.current / 6) * 6 : 0;
+  var imgTag = function(v){
+    return v ? v.length + ":" + v.slice(22, 54) + ":" + v.slice(-24) : "";
+  };
+  var parts = [state.printScope, start, JSON.stringify(state.settings)];
+  state.questions.forEach(function(q){
+    parts.push(q.title, q.titleZhuyin, q.description, q.descriptionZhuyin,
+      q.optionLayout, imgTag(q.mainImage));
+    q.options.forEach(function(o){
+      parts.push(o.caption, o.captionZhuyin, imgTag(o.image));
+    });
+  });
+  var s = parts.join("");
+  var h = 0x811c9dc5;
+  for (var i = 0; i < s.length; i++){ h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+  return s.length + "-" + h.toString(36);
+}
+function plainUnits(text){
+  return Array.from(text || "").map(function(c){ return { ch: c, syms: [], tone: "" }; });
+}
+function richUnits(text, stored){
+  if (!state.settings.zhuyin) return plainUnits(text);
+  var zs = zyArr(text, stored);
+  return Array.from(text || "").map(function(c, i){
+    var tone = "", syms = [];
+    Array.from(zs[i] || "").forEach(function(s){
+      if ("ˊˇˋ˙".indexOf(s) >= 0) tone = s; else syms.push(s);
+    });
+    return { ch: c, syms: syms, tone: tone };
+  });
+}
+function pdfFont(weight, fs){
+  return weight + " " + fs + 'px "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif';
+}
+function measureUnit(ctx, unit, fs, weight){
+  ctx.font = pdfFont(weight, fs);
+  unit.charW = ctx.measureText(unit.ch).width;
+  unit.symW = 0;
+  if (unit.syms.length){
+    ctx.font = pdfFont(700, fs * 0.4);
+    unit.syms.forEach(function(s){ unit.symW = Math.max(unit.symW, ctx.measureText(s).width); });
+    var toneW = 0;
+    if (unit.tone){ ctx.font = pdfFont(700, fs * 0.36); toneW = ctx.measureText(unit.tone).width; }
+    unit.width = unit.charW + fs * 0.07 + unit.symW + (unit.tone ? fs * 0.02 + toneW : 0) + fs * 0.16;
+  } else unit.width = unit.charW;
+  return unit.width;
+}
+function layoutRich(ctx, units, maxW, fs, weight){
+  units.forEach(function(un){ measureUnit(ctx, un, fs, weight); });
+  var lines = [], line = [], lineW = 0;
+  units.forEach(function(un){
+    if (un.ch === "\n"){ lines.push(line); line = []; lineW = 0; return; }
+    if (!line.length && un.ch === " ") return;
+    if (line.length && lineW + un.width > maxW && "，。、；：？！）」』…".indexOf(un.ch) < 0){
+      lines.push(line); line = []; lineW = 0;
+      if (un.ch === " ") return;
+    }
+    line.push(un); lineW += un.width;
+  });
+  if (line.length || !lines.length) lines.push(line);
+  return lines;
+}
+function richBlock(ctx, units, x, y, maxW, fs, weight, lhRatio, maxLines, align, draw){
+  if (!units.length) return 0;
+  var lines = layoutRich(ctx, units, maxW, fs, weight);
+  if (lines.length > maxLines){
+    lines = lines.slice(0, maxLines);
+    var last = lines[lines.length - 1];
+    var ell = { ch: "…", syms: [], tone: "" };
+    measureUnit(ctx, ell, fs, weight);
+    var w = last.reduce(function(a, un){ return a + un.width; }, 0);
+    while (last.length && w + ell.width > maxW){ w -= last.pop().width; }
+    last.push(ell);
+  }
+  var height = lines.length * fs * lhRatio;
+  if (draw){
+    ctx.save();
+    ctx.fillStyle = "#0f172a"; ctx.textAlign = "left"; ctx.textBaseline = "middle";
+    lines.forEach(function(line, li){
+      var lineW = line.reduce(function(a, un){ return a + un.width; }, 0);
+      var cx = align === "center" ? x + Math.max(0, (maxW - lineW) / 2) : x;
+      var centerY = y + fs * lhRatio * (li + 0.5);
+      line.forEach(function(un){
+        ctx.font = pdfFont(weight, fs);
+        ctx.fillText(un.ch, cx, centerY);
+        if (un.syms.length){
+          var symFs = fs * 0.4, rowH = symFs * 1.02, total = rowH * un.syms.length;
+          var symX = cx + un.charW + fs * 0.07;
+          ctx.font = pdfFont(700, symFs); ctx.textAlign = "center";
+          un.syms.forEach(function(s, si){
+            ctx.fillText(s, symX + un.symW / 2, centerY - total / 2 + rowH * (si + 0.5));
+          });
+          ctx.textAlign = "left";
+          if (un.tone){
+            ctx.font = pdfFont(700, fs * 0.36);
+            ctx.fillText(un.tone, symX + un.symW + fs * 0.02, un.tone === "˙" ? centerY - fs * 0.42 : centerY);
+          }
+        }
+        cx += un.width;
+      });
+    });
+    ctx.restore();
+  }
+  return height;
+}
+function roundRectPath(ctx, x, y, w, h, r){
+  r = Math.min(r, w / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.lineTo(x + w - r, y); ctx.arcTo(x + w, y, x + w, y + r, r);
+  ctx.lineTo(x + w, y + h - r); ctx.arcTo(x + w, y + h, x + w - r, y + h, r);
+  ctx.lineTo(x + r, y + h); ctx.arcTo(x, y + h, x, y + h - r, r);
+  ctx.lineTo(x, y + r); ctx.arcTo(x, y, x + r, y, r);
+  ctx.closePath();
+}
+function drawContain(ctx, img, x, y, w, h){
+  ctx.fillStyle = "#ffffff"; ctx.fillRect(x, y, w, h);
+  if (!img || w <= 0 || h <= 0) return;
+  var iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;
+  if (!iw || !ih) return;
+  var scale = Math.min(w / iw, h / ih);
+  var dw = iw * scale, dh = ih * scale;
+  ctx.drawImage(img, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh);
+}
+function drawPdfQuestion(ctx, q, number, x, y, w, h, u, imgMap){
+  var zh = state.settings.zhuyin;
+  ctx.save();
+  roundRectPath(ctx, x, y, w, h, 1 * u); ctx.clip();
+  ctx.fillStyle = "#ffffff"; ctx.fillRect(x, y, w, h);
+  var pad = 1.4 * u, innerX = x + pad, innerW = w - pad * 2;
+  var titleFs = (zh ? 2.3 : 2.5) * u;
+  var titleUnits = plainUnits(number + ". ").concat(
+    richUnits(q.title || "哪一個是手語的打法？", q.title ? q.titleZhuyin : ""));
+  var titleH = richBlock(ctx, titleUnits, innerX, y + pad, innerW, titleFs, 900, zh ? 1.55 : 1.25, 2, "left", true);
+  var bodyY = y + pad + titleH + 1 * u;
+  var bodyH = Math.max(0, y + h - pad - bodyY);
+  var hasLeft = Boolean(q.mainImage || q.description);
+  var colGap = 1.2 * u;
+  var leftW = hasLeft ? (innerW - colGap) * 2 / 5 : 0;
+  var optsX = hasLeft ? innerX + leftW + colGap : innerX;
+  var optsW = hasLeft ? (innerW - colGap) * 3 / 5 : innerW;
+
+  if (hasLeft){
+    var descFs = (zh ? 1.75 : 1.9) * u, descLh = zh ? 1.55 : 1.35;
+    var descUnits = q.description ? richUnits(q.description, q.descriptionZhuyin) : [];
+    var descH = q.description
+      ? richBlock(ctx, descUnits, innerX, 0, leftW, descFs, 700, descLh, 3, "left", false) : 0;
+    if (q.mainImage){
+      var mainH = Math.max(0, bodyH - (q.description ? 0.8 * u + descH : 0));
+      ctx.save();
+      roundRectPath(ctx, innerX, bodyY, leftW, mainH, 0.5 * u); ctx.clip();
+      drawContain(ctx, imgMap[q.mainImage], innerX, bodyY, leftW, mainH);
+      ctx.restore();
+      roundRectPath(ctx, innerX, bodyY, leftW, mainH, 0.5 * u);
+      ctx.strokeStyle = "#cbd5e1"; ctx.lineWidth = 0.25 * u; ctx.stroke();
+      if (q.description)
+        richBlock(ctx, descUnits, innerX, bodyY + mainH + 0.8 * u, leftW, descFs, 700, descLh, 3, "left", true);
+    } else if (q.description){
+      richBlock(ctx, descUnits, innerX, bodyY + 0.8 * u, leftW, descFs, 700, descLh, 3, "left", true);
+    }
+  }
+
+  var horizontal = q.optionLayout === "horizontal";
+  var cols = horizontal ? 1 : (q.options.length > 4 ? 3 : 2);
+  var rows = Math.ceil(q.options.length / cols);
+  var gap = 1 * u;
+  var optW = (optsW - gap * (cols - 1)) / cols;
+  var optH = (bodyH - gap * (rows - 1)) / rows;
+  q.options.forEach(function(option, oi){
+    var letter = LETTERS[oi] || String(oi + 1);
+    var ox = optsX + (oi % cols) * (optW + gap);
+    var oy = bodyY + Math.floor(oi / cols) * (optH + gap);
+    var capFs = (zh ? 1.7 : 1.9) * u, capLh = zh ? 1.5 : 1.2;
+    var capUnits = option.caption ? richUnits(option.caption, option.captionZhuyin) : [];
+    var capH = option.caption
+      ? richBlock(ctx, capUnits, ox, 0, optW - 1 * u, capFs, 900, capLh, 2, "center", false) + 0.8 * u : 0;
+    var imgH = Math.max(0, optH - capH);
+    ctx.save();
+    roundRectPath(ctx, ox, oy, optW, optH, 0.75 * u); ctx.clip();
+    if (option.image){
+      drawContain(ctx, imgMap[option.image], ox, oy, optW, imgH);
+    } else {
+      ctx.fillStyle = "#f1f7fa"; ctx.fillRect(ox, oy, optW, imgH);
+      ctx.fillStyle = "#cbd5e1"; ctx.font = pdfFont(900, 3 * u);
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText(letter, ox + optW / 2, oy + imgH / 2);
+    }
+    ctx.beginPath();
+    ctx.arc(ox + 0.6 * u + 1.6 * u, oy + 0.6 * u + 1.6 * u, 1.6 * u, 0, Math.PI * 2);
+    ctx.fillStyle = "#0f172a"; ctx.fill();
+    ctx.fillStyle = "#ffffff"; ctx.font = pdfFont(900, 1.9 * u);
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillText(letter, ox + 0.6 * u + 1.6 * u, oy + 0.6 * u + 1.6 * u + 0.08 * u);
+    if (state.settings.circleVisible){
+      var d = Math.min(state.settings.circleSize, 22) / 7.94 * u;
+      var ccx = state.settings.circlePosition === "right"
+        ? ox + optW - 0.7 * u - d / 2 : ox + 0.7 * u + d / 2;
+      ctx.beginPath();
+      ctx.arc(ccx, oy + imgH - 0.7 * u - d / 2, d / 2, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(255,255,255,0.72)"; ctx.fill();
+      ctx.strokeStyle = "#111827"; ctx.lineWidth = 0.32 * u; ctx.stroke();
+    }
+    if (option.caption)
+      richBlock(ctx, capUnits, ox + 0.5 * u, oy + imgH + 0.4 * u, optW - 1 * u, capFs, 900, capLh, 2, "center", true);
+    ctx.restore();
+    roundRectPath(ctx, ox, oy, optW, optH, 0.75 * u);
+    ctx.strokeStyle = "#0f172a"; ctx.lineWidth = 0.25 * u; ctx.stroke();
+  });
+  ctx.restore();
+  roundRectPath(ctx, x, y, w, h, 1 * u);
+  ctx.strokeStyle = "#0f172a"; ctx.lineWidth = 0.25 * u; ctx.stroke();
+}
+function drawPdfPage(ctx, W, H, pageQs, start, imgMap){
+  var zh = state.settings.zhuyin;
+  var u = W / 100, pad = 4.2 * u, contentW = W - pad * 2;
+  ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, W, H);
+  var titleH = richBlock(ctx, richUnits("手語考卷", ""), pad, pad, contentW, 3.8 * u, 900, zh ? 1.55 : 1.2, 1, "center", true);
+  var fieldFs = 2.2 * u, fieldLh = zh ? 1.55 : 1.2;
+  var fields = [["姓名", "：＿＿＿＿＿＿"], ["班級", "：＿＿＿＿"], ["座號", "：＿＿＿＿"], ["日期", "：＿＿＿＿＿＿"]]
+    .map(function(f){ return richUnits(f[0], "").concat(plainUnits(f[1])); });
+  var widths = fields.map(function(units){
+    return layoutRich(ctx, units, 1e9, fieldFs, 900)[0]
+      .reduce(function(a, un){ return a + un.width; }, 0);
+  });
+  var totalW = widths.reduce(function(a, b){ return a + b; }, 0);
+  var fieldGap = Math.max(0, (contentW - totalW) / 3);
+  var fy = pad + titleH + 1.6 * u, fx = pad;
+  fields.forEach(function(units, i){
+    richBlock(ctx, units, fx, fy, widths[i] + 2, fieldFs, 900, fieldLh, 1, "left", true);
+    fx += widths[i] + fieldGap;
+  });
+  var borderY = fy + fieldFs * fieldLh + 1.2 * u;
+  ctx.strokeStyle = "#0f172a"; ctx.lineWidth = 0.25 * u;
+  ctx.beginPath(); ctx.moveTo(pad, borderY); ctx.lineTo(W - pad, borderY); ctx.stroke();
+  var gridY = borderY + 2 * u, gridH = H - pad - gridY, gap = 1.8 * u;
+  var cellW = (contentW - gap) / 2, cellH = (gridH - gap * 2) / 3;
+  pageQs.forEach(function(q, i){
+    drawPdfQuestion(ctx, q, start + i + 1,
+      pad + (i % 2) * (cellW + gap), gridY + Math.floor(i / 2) * (cellH + gap),
+      cellW, cellH, u, imgMap);
+  });
+}
+/* Decode one image downscaled to at most 800px (a sheet cell is ~300px wide
+   on the PDF canvas). Old backups can hold multi-MB originals; decoding all
+   of them at full size at once is what made PDF export crawl / never finish
+   on phones. A timeout guarantees one bad image can't hang the whole PDF. */
+function loadOnePdfImage(url){
+  return new Promise(function(resolve){
+    var settled = false;
+    function done(img){ if (!settled){ settled = true; resolve(img); } }
+    setTimeout(function(){ done(null); }, 20000);
+    function toCanvas(src, w, h){
+      try {
+        var scale = Math.min(1, 800 / Math.max(w, h));
+        var c = document.createElement("canvas");
+        c.width = Math.max(1, Math.round(w * scale));
+        c.height = Math.max(1, Math.round(h * scale));
+        var cx = c.getContext("2d");
+        if (!cx){ done(null); return; }
+        cx.fillStyle = "#ffffff"; cx.fillRect(0, 0, c.width, c.height);
+        cx.drawImage(src, 0, 0, c.width, c.height);
+        done(c);
+      } catch (err){ done(null); }
+    }
+    function viaImg(){
+      var img = new Image();
+      img.onload = function(){ toCanvas(img, img.naturalWidth, img.naturalHeight); };
+      img.onerror = function(){ done(null); };
+      img.src = url;
+    }
+    if (window.createImageBitmap && url.indexOf("data:") === 0){
+      try {
+        var comma = url.indexOf(",");
+        var mime = url.slice(5, comma).split(";")[0] || "image/png";
+        var bin = atob(url.slice(comma + 1));
+        var bytes = new Uint8Array(bin.length);
+        for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        createImageBitmap(new Blob([bytes], { type: mime })).then(function(bm){
+          toCanvas(bm, bm.width, bm.height);
+          if (bm.close) bm.close();
+        }, viaImg);
+        return;
+      } catch (err){ /* fall through to <img> */ }
+    }
+    viaImg();
+  });
+}
+async function loadPdfImages(questions){
+  var seen = {}, urls = [];
+  questions.forEach(function(q){
+    if (q.mainImage && !seen[q.mainImage]){ seen[q.mainImage] = 1; urls.push(q.mainImage); }
+    q.options.forEach(function(o){
+      if (o.image && !seen[o.image]){ seen[o.image] = 1; urls.push(o.image); }
+    });
+  });
+  var map = {}, failed = 0, idx = 0;
+  async function worker(){
+    while (idx < urls.length){
+      var url = urls[idx++];
+      var img = await loadOnePdfImage(url);
+      map[url] = img;
+      if (!img) failed++;
+    }
+  }
+  await Promise.all([worker(), worker(), worker(), worker()]);
+  return { map: map, failed: failed };
+}
+function canvasJpegBytes(canvas){
+  return new Promise(function(resolve, reject){
+    function fromDataUrl(){
+      try {
+        var bin = atob(canvas.toDataURL("image/jpeg", 0.86).split(",")[1]);
+        var bytes = new Uint8Array(bin.length);
+        for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        resolve(bytes);
+      } catch (err){ reject(err); }
+    }
+    if (!canvas.toBlob){ fromDataUrl(); return; }
+    canvas.toBlob(function(blob){
+      if (!blob){ fromDataUrl(); return; }
+      if (blob.arrayBuffer){
+        blob.arrayBuffer().then(function(ab){ resolve(new Uint8Array(ab)); }, fromDataUrl);
+      } else {
+        var r = new FileReader();
+        r.onload = function(){ resolve(new Uint8Array(r.result)); };
+        r.onerror = fromDataUrl;
+        r.readAsArrayBuffer(blob);
+      }
+    }, "image/jpeg", 0.86);
+  });
+}
+function buildPdfBlob(jpegs, W, H){
+  var enc = new TextEncoder();
+  var chunks = [], pos = 0, offsets = [];
+  function pushBytes(b){ chunks.push(b); pos += b.length; }
+  function pushStr(s){ pushBytes(enc.encode(s)); }
+  function obj(n, body){
+    offsets[n] = pos;
+    pushStr(n + " 0 obj\n");
+    if (typeof body === "string") pushStr(body); else body();
+    pushStr("\nendobj\n");
+  }
+  pushStr("%PDF-1.4\n");
+  pushBytes(new Uint8Array([37, 226, 227, 207, 211, 10]));
+  var kids = jpegs.map(function(_, i){ return (3 + i * 3) + " 0 R"; }).join(" ");
+  obj(1, "<< /Type /Catalog /Pages 2 0 R >>");
+  obj(2, "<< /Type /Pages /Kids [" + kids + "] /Count " + jpegs.length + " >>");
+  jpegs.forEach(function(jpeg, i){
+    var pageObj = 3 + i * 3, contentObj = pageObj + 1, imageObj = pageObj + 2;
+    obj(pageObj, "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] " +
+      "/Resources << /XObject << /Im0 " + imageObj + " 0 R >> >> /Contents " + contentObj + " 0 R >>");
+    var content = "q 595.28 0 0 841.89 0 0 cm /Im0 Do Q\n";
+    obj(contentObj, "<< /Length " + content.length + " >>\nstream\n" + content + "endstream");
+    obj(imageObj, function(){
+      pushStr("<< /Type /XObject /Subtype /Image /Width " + W + " /Height " + H +
+        " /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length " + jpeg.length + " >>\nstream\n");
+      pushBytes(jpeg);
+      pushStr("\nendstream");
+    });
+  });
+  var total = 3 + jpegs.length * 3;
+  var xrefPos = pos;
+  var xref = "xref\n0 " + total + "\n0000000000 65535 f \n";
+  for (var n = 1; n < total; n++)
+    xref += String(offsets[n]).padStart(10, "0") + " 00000 n \n";
+  pushStr(xref);
+  pushStr("trailer\n<< /Size " + total + " /Root 1 0 R >>\nstartxref\n" + xrefPos + "\n%%EOF\n");
+  return new Blob(chunks, { type: "application/pdf" });
+}
+/* Update only the status line / button during PDF export. A full render()
+   rebuilds the whole sheet preview with every base64 image, which was a
+   big part of the freeze on phones. */
+function setPdfStatus(text, kind){
+  state.msg = text; state.msgKind = kind || "ok";
+  var box = document.getElementById("msgBox");
+  if (!box){
+    var anchor = document.querySelector(".print-bar");
+    if (!anchor) return;
+    box = document.createElement("p");
+    box.id = "msgBox"; box.setAttribute("role", "status");
+    anchor.parentNode.insertBefore(box, anchor);
+  }
+  box.className = "notice " + (kind === "err" ? "err" : "ok");
+  box.textContent = text;
+}
+function canSharePdf(){
+  try {
+    return !!(pdfBlob && navigator.share && navigator.canShare &&
+      navigator.canShare({ files: [new File([pdfBlob], "手語考卷.pdf", { type: "application/pdf" })] }));
+  } catch (err){ return false; }
+}
+function sharePdf(){
+  if (!pdfBlob || !state.pdfReady || state.pdfSig !== pdfSignature()) return;
+  try {
+    var file = new File([pdfBlob], "手語考卷.pdf", { type: "application/pdf" });
+    navigator.share({ files: [file], title: "手語考卷" }).catch(function(){});
+  } catch (err){ /* share sheet unavailable; the download link still works */ }
+}
+async function downloadPdf(){
+  if (state.pdfBusy) return;
+  /* already generated and unchanged: hand it over instantly, don't redo it */
+  if (state.pdfReady && pdfUrl && state.pdfSig === pdfSignature()){
+    setPdfStatus("PDF 已經產生好了：如果沒有自動下載，請點「點這裡下載 PDF」" +
+      (canSharePdf() ? "，或按「儲存到檔案／分享 PDF」存起來。" : "。"));
+    tryAutoDownload(pdfUrl, "手語考卷.pdf");
+    return;
+  }
+  state.pdfBusy = true; state.pdfReady = false;
+  var btn = document.getElementById("pdfBtn");
+  if (btn){ btn.disabled = true; btn.textContent = "正在產生 PDF…"; }
+  var oldLink = document.getElementById("pdfDlLink");
+  if (oldLink) oldLink.remove();
+  var oldShare = document.getElementById("pdfShareBtn");
+  if (oldShare) oldShare.remove();
+  setPdfStatus("正在產生 PDF，請稍等…");
+  try {
+    var data = sheetQuestions();
+    var pages = [];
+    for (var i = 0; i < data.list.length; i += 6) pages.push(data.list.slice(i, i + 6));
+    if (!pages.length) pages.push([]);
+    /* 150dpi A4: crisp for print, ~40% fewer pixels to encode than before,
+       and a much smaller file to save on the phone */
+    var W = 1240, H = 1754, jpegs = [], failedImgs = 0;
+    for (var p = 0; p < pages.length; p++){
+      setPdfStatus("正在產生 PDF…第 " + (p + 1) + "／" + pages.length + " 頁，請稍等。");
+      await new Promise(function(r){ setTimeout(r, 0); });
+      /* only this page's images, downscaled; released right after the page */
+      var loaded = await loadPdfImages(pages[p]);
+      failedImgs += loaded.failed;
+      var canvas = document.createElement("canvas");
+      canvas.width = W; canvas.height = H;
+      var ctx = canvas.getContext("2d");
+      if (!ctx) throw new Error("no canvas");
+      drawPdfPage(ctx, W, H, pages[p], data.start + p * 6, loaded.map);
+      jpegs.push(await canvasJpegBytes(canvas));
+      canvas.width = 0; canvas.height = 0;
+      Object.keys(loaded.map).forEach(function(k){
+        var im = loaded.map[k];
+        if (im && im.tagName === "CANVAS"){ im.width = 0; im.height = 0; }
+      });
+    }
+    var blob = buildPdfBlob(jpegs, W, H);
+    if (pdfUrl) URL.revokeObjectURL(pdfUrl);
+    pdfBlob = blob;
+    pdfUrl = URL.createObjectURL(blob);
+    state.pdfReady = true;
+    state.pdfSig = pdfSignature();
+    state.pdfBusy = false;
+    if (btn){ btn.disabled = false; btn.textContent = "直接下載 PDF"; }
+    /* drop the download/share controls in directly, no full re-render */
+    if (btn && btn.parentNode){
+      var link = document.createElement("a");
+      link.className = "dl-link"; link.id = "pdfDlLink";
+      link.setAttribute("data-fresh", "pdf");
+      link.href = pdfUrl; link.download = "手語考卷.pdf";
+      link.textContent = "點這裡下載 PDF";
+      btn.parentNode.insertBefore(link, btn.nextSibling);
+      if (canSharePdf()){
+        var shareBtn = document.createElement("button");
+        shareBtn.type = "button"; shareBtn.className = "btn btn-big";
+        shareBtn.id = "pdfShareBtn"; shareBtn.setAttribute("data-act", "share-pdf");
+        shareBtn.textContent = "儲存到檔案／分享 PDF";
+        btn.parentNode.insertBefore(shareBtn, link.nextSibling);
+      }
+    }
+    var sizeMb = (blob.size / 1048576).toFixed(1);
+    setPdfStatus("PDF 已產生好（" + pages.length + " 頁，約 " + sizeMb + " MB）：如果沒有自動下載，請點「點這裡下載 PDF」" +
+      (canSharePdf() ? "，或按「儲存到檔案／分享 PDF」存起來。" : "。") +
+      (failedImgs ? "有 " + failedImgs + " 張圖片讀不到、該格留白，請檢查後再產生一次。" : ""));
+    tryAutoDownload(pdfUrl, "手語考卷.pdf");
+  } catch (err) {
+    state.pdfBusy = false; state.pdfReady = false;
+    if (btn){ btn.disabled = false; btn.textContent = "直接下載 PDF"; }
+    setPdfStatus("PDF 產生失敗，請再按一次「直接下載 PDF」；還是不行就先下載考卷檔 HTML，用瀏覽器開啟後列印。", "err");
+  }
+}
+function applyBackup(data){
+  if (!data || !Array.isArray(data.questions) || !data.questions.length) throw new Error("bad");
+  var IMG_RE = /^data:image\/(png|jpeg|gif|webp);base64,[A-Za-z0-9+/=]+$/;
+  var safeImg = function(v){ return (typeof v === "string" && IMG_RE.test(v)) ? v : null; };
+  state.questions = data.questions.map(function(q){
+    var correctId = null;
+    var opts = (Array.isArray(q.options) ? q.options : []).slice(0, 6).map(function(o){
+      var fresh = { id: uid(), caption: String((o && o.caption) || ""), captionZhuyin: String((o && o.captionZhuyin) || ""), image: safeImg(o && o.image) };
+      if (o && o.id && o.id === q.correctOptionId) correctId = fresh.id;
+      return fresh;
+    });
+    while (opts.length < 2) opts.push(blankOption());
+    return { id: uid(), title: String(q.title || ""), titleZhuyin: String(q.titleZhuyin || ""), description: String(q.description || ""), descriptionZhuyin: String(q.descriptionZhuyin || ""),
+      mainImage: safeImg(q.mainImage), optionLayout: q.optionLayout === "horizontal" ? "horizontal" : "vertical",
+      options: opts, correctOptionId: correctId };
+  });
+  if (data.settings){
+    state.settings = {
+      circleSize: Math.max(14, Math.min(44, Number(data.settings.circleSize) || 22)),
+      circlePosition: data.settings.circlePosition === "right" ? "right" : "left",
+      circleVisible: data.settings.circleVisible !== false, zhuyin: data.settings.zhuyin === true
+    };
+  }
+  state.current = 0; state.selectedId = null; state.revealed = false;
+  state.mode = "edit"; state.notice = ""; state.backupPanel = false; state.importPanel = false;
+  state.msg = "備份已匯入，共 " + state.questions.length + " 題。"; state.msgKind = "ok";
+  render();
+}
+function importFromText(text){
+  try { applyBackup(JSON.parse(String(text || "").trim())); }
+  catch (err){
+    state.msg = "這段文字讀不出來，請確認是完整複製的備份文字（從 { 到 } 整段）。";
+    state.msgKind = "err"; render();
+  }
+}
+importInput.addEventListener("change", function(){
+  var file = importInput.files && importInput.files[0];
+  importInput.value = "";
+  if (!file) return;
+  var r = new FileReader();
+  r.onload = function(){
+    try { applyBackup(JSON.parse(String(r.result))); }
+    catch (err){
+      state.msg = "備份檔讀取失敗，請確認是這個網頁匯出的 .json 檔，或改用「貼上備份文字匯入」。";
+      state.msgKind = "err"; render();
+    }
+  };
+  r.onerror = function(){
+    state.msg = "備份檔讀取失敗，請再試一次，或改用「貼上備份文字匯入」。";
+    state.msgKind = "err"; render();
+  };
+  r.readAsText(file);
+});
+render();
+</script>
+</body>
+</html>
