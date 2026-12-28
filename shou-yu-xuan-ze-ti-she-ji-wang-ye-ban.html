@@ -188,15 +188,30 @@ button:disabled{opacity:.4;cursor:default}
 
 /* 純文字選項 */
 .opts.text-opts{grid-template-columns:1fr}
-@media(min-width:640px){.opts.text-opts{grid-template-columns:1fr 1fr}}
-.text-opts .opt{display:flex;flex-direction:column}
+@media(min-width:640px){.opts.text-opts:not(.rows):not(.bars){grid-template-columns:1fr 1fr}}
+.text-opts .opt{display:flex;flex-direction:column;justify-content:center}
 .paper-cell{padding:10px 10px 0}
-.paper-cell svg{display:block;width:100%;height:auto;max-height:130px}
+.paper-cell svg{display:block;width:100%;height:auto;max-height:130px;margin:0 auto}
+@media(min-width:640px){
+  .rows .opt{display:grid;grid-template-columns:2fr 3fr;align-items:center}
+  .rows .paper-cell{padding:8px 0 8px 10px}
+  .rows .paper-cell svg{max-height:96px}
+}
+/* 作答預覽：不管幾個選項，每條高度和字級都一樣（四條剛好和主圖一樣高：96 x 4 + 12 x 3 = 420） */
+.text-opts:not(.rows){grid-auto-rows:1fr}
+.text-opts:not(.rows) .text-head{padding:8px 12px;min-height:66px}
+.text-opts:not(.rows):not(.zh) .text-label{line-height:1.25}
+@media(min-width:1024px){
+  .text-opts:not(.rows) .opt{min-height:96px}
+  .text-opts:not(.rows) .text-head{padding:4px 12px}
+  .text-opts{--ts:30px}
+  .text-opts.zh{--ts:26px}
+}
 .text-head{display:flex;align-items:center;gap:8px;padding:12px}
-/* 圈圈和文字（24px）的比例同考卷 */
-.text-head .circle{width:calc(var(--ratio,1.2)*24px);height:calc(var(--ratio,1.2)*24px);font-size:calc(var(--ratio,1.2)*16px)}
+/* 圈圈和文字的比例同考卷 */
+.text-head .circle{width:calc(var(--ratio,1.2)*var(--ts,24px));height:calc(var(--ratio,1.2)*var(--ts,24px));font-size:calc(var(--ratio,1.2)*var(--ts,24px)*.68)}
 .text-head .circle.right{order:1;margin-left:auto}
-.text-label{font-size:24px;font-weight:900;line-height:1.5}
+.text-label{font-size:var(--ts,24px);font-weight:900;line-height:1.5}
 .opt.dragover{outline:3px solid #14b8a6;outline-offset:-3px}
 
 /* crop / rotate dialog */
@@ -511,49 +526,69 @@ function rectOp(x, y, w, h, r, fill, stroke, lw){ return { k: "rect", x: x, y: y
 function letterOp(ch, cx, cy, fs, color){ return { k: "letter", ch: ch, cx: cx, cy: cy, fs: fs, color: color }; }
 function circleOp(cx, cy, r, fill, stroke, lw){ return { k: "circle", cx: cx, cy: cy, r: r, fill: fill, stroke: stroke, lw: lw }; }
 
-/* 純文字選項：一個選項一格，只有圈圈、字母和文字 */
-function textOptionOps(q, x, y, w, h, st, teacher, cols, tall){
+/* 純文字選項的標準字級：四個選項、句子要排兩行時放得下的大小，選項再少也用這個字級 */
+function textSize(zh){ return (zh ? 2 : 1.87) * U; }
+/* 純文字選項：一個選項一格，只有圈圈、字母和文字。格子高度固定為 bar，選項少時留白、不放大；同一題的字級一致 */
+function textOptionOps(q, x, y, w, h, st, teacher, cols, bar){
   var zh = st.zhuyin, ops = [], issues = [], cells = [], n = q.options.length, rows = Math.ceil(n / cols), g = 0.7 * U;
-  /* 格子維持橫條形：空間再多也不拉高成方塊，除非字多到需要（tall） */
-  var ow = (w - g * (cols - 1)) / cols, oh = Math.min((h - g * (rows - 1)) / rows, 7 * U, tall ? Infinity : ow / (cols > 1 ? 2.2 : 4.5)), lh = zh ? 1.5 : 1.25;
+  var ow = (w - g * (cols - 1)) / cols, oh = Math.min((h - g * (rows - 1)) / rows, bar), lh = zh ? 1.5 : 1.25;
   var show = st.circleVisible || teacher, right = st.circlePosition === "right", e = 0.5 * U, lw = 1.7 * U;
   var d = show ? Math.max(U, Math.min(st.circleSize / 7.94 * U, oh - 0.7 * U, 4 * U)) : 0, oneLine = true;
-  q.options.forEach(function(o, i){
-    var letter = LETTERS[i] || String(i + 1), correct = teacher && isCorrect(q, o);
-    var cx0 = x + (i % cols) * (ow + g), cy0 = y + Math.floor(i / cols) * (oh + g), mid = cy0 + oh / 2;
-    var lx = cx0 + e + (show && !right ? d + 0.4 * U : 0), tx = lx + lw + 0.3 * U;
-    var tw = cx0 + ow - e - (show && right ? d + 0.4 * U : 0) - tx, from = ops.length, fs = (zh ? 2 : 2.2) * U;
-    ops.push(rectOp(cx0, cy0, ow, oh, 0.6 * U, "#ffffff", correct ? KEY : INK, (correct ? 0.5 : 0.2) * U));
-    if (o.caption.trim()){
-      var units = makeUnits(o.caption, o.captionZhuyin, zh), top = Math.min((zh ? 2 : 2.2) * U, (oh - 0.2 * U) / lh);
-      var opt = { w: tw, fs: top, min: Math.min(top, (zh ? 1.7 : 1.8) * U), lh: lh, weight: 900, maxLines: 1 };
-      var cap = fitText(units, opt);
-      if (cap.cut){
-        oneLine = false;
-        cap = fitText(units, { w: tw, fs: top, min: Math.min(top, (zh ? 1.45 : 1.35) * U), lh: lh, weight: 900, maxH: oh - 0.2 * U });
-      }
-      if (cap.cut) issues.push("選項 " + letter + " 的文字");
-      ops.push(textOp(cap, tx, mid - cap.h / 2)); fs = cap.fs;
+  var inL = e + (show && !right ? d + 0.4 * U : 0), tw = ow - inL - lw - 0.3 * U - e - (show && right ? d + 0.4 * U : 0), single = true;
+  var top = Math.min(textSize(zh), (oh - 0.2 * U) / lh), low = Math.min(top, (zh ? 1.45 : 1.35) * U), minFs = top;
+  var fit = function(units, from, min, lines){
+    return fitText(units, { w: tw, fs: from, min: min, lh: lh, weight: 900, maxLines: lines, maxH: oh - 0.2 * U });
+  };
+  var texts = q.options.map(function(o){
+    if (!o.caption.trim()) return null;
+    var units = makeUnits(o.caption, o.captionZhuyin, zh), cap = fit(units, top, Math.min(top, (zh ? 1.7 : 1.8) * U), 1);
+    if (cap.cut){
+      oneLine = false;
+      cap = fit(units, top, low);
+      /* 格子不高時，縮小一點排成一行，字反而比拆成兩行大；並排的短詞也寧可縮小一點，不拆成兩行 */
+      var flat = fit(units, top, low, 1);
+      if (!flat.cut && (flat.fs >= cap.fs || (cols > 1 && flat.fs >= 1.45 * U))) cap = flat;
+      if (flat.cut) single = false;
     }
-    ops.push(letterOp(letter, lx + lw / 2, mid, Math.min(2.1 * U, oh * 0.8), correct ? KEY : INK));
+    minFs = Math.min(minFs, cap.fs);
+    return units;
+  });
+  q.options.forEach(function(o, i){
+    var letter = LETTERS[i] || String(i + 1), correct = teacher && isCorrect(q, o), from = ops.length;
+    var cx0 = x + (i % cols) * (ow + g), cy0 = y + Math.floor(i / cols) * (oh + g), mid = cy0 + oh / 2;
+    ops.push(rectOp(cx0, cy0, ow, oh, 0.6 * U, "#ffffff", correct ? KEY : INK, (correct ? 0.5 : 0.2) * U));
+    if (texts[i]){
+      var cap = fit(texts[i], minFs, minFs);
+      if (cap.cut) issues.push("選項 " + letter + " 的文字");
+      ops.push(textOp(cap, cx0 + inL + lw + 0.3 * U, mid - cap.h / 2));
+    }
+    ops.push(letterOp(letter, cx0 + inL + lw / 2, mid, Math.min(2.1 * U, oh * 0.8), correct ? KEY : INK));
     if (show){
       var ccx = right ? cx0 + ow - e - d / 2 : cx0 + e + d / 2;
       ops.push(circleOp(ccx, mid, d / 2, correct ? KEY : "#ffffff", correct ? KEY : INK, 0.25 * U));
       if (correct) ops.push({ k: "check", cx: ccx, cy: mid, r: d / 2 });
     }
-    cells.push({ x: cx0, y: cy0, w: ow, h: oh, d: d, fs: fs, ops: ops.slice(from) });
+    cells.push({ x: cx0, y: cy0, w: ow, h: oh, d: d, fs: minFs, ops: ops.slice(from) });
   });
-  return { ops: ops, cells: cells, issues: issues, oneLine: oneLine, roomy: oh >= (zh ? 2.7 : 2.2) * U, oh: oh, block: ow / oh < 2.15 };
+  return { ops: ops, cells: cells, issues: issues, oneLine: oneLine, single: single, roomy: oh >= (zh ? 2.7 : 2.2) * U, oh: oh, minFs: minFs };
 }
-/* 並排兩欄或一行一個，挑文字放得最好的一種；一樣好時，兩個選項、高度夠大、或並排會變成方塊時，排成一行一個的橫條 */
-function bestTextOptions(q, x, y, w, h, st, teacher){
+/* 一行一個的橫條或並排兩欄，挑文字放得最好的一種；一樣好時優先排成橫條，只有橫條會太扁、而並排又能排滿時才並排 */
+function bestTextOptions(q, x, y, w, h, st, teacher, bar){
   var make = function(cols){
-    var r = textOptionOps(q, x, y, w, h, st, teacher, cols);
-    return r.issues.length ? textOptionOps(q, x, y, w, h, st, teacher, cols, true) : r;
+    var r = textOptionOps(q, x, y, w, h, st, teacher, cols, bar);
+    if (!r.issues.length && r.minFs >= (st.zhuyin || (cols > 1 && r.single) ? 1.45 : 1.7) * U) return r;
+    /* 字太多才加高格子 */
+    var t = textOptionOps(q, x, y, w, h, st, teacher, cols, 7 * U);
+    return t.issues.length < r.issues.length || t.minFs > r.minFs + 1 ? t : r;
   };
   var score = function(r){ return (r.issues.length ? 0 : 4) + (r.oneLine ? 2 : 0) + (r.roomy ? 1 : 0); };
-  var one = make(1), two = make(2), d = score(one) - score(two);
-  return d > 0 || (d === 0 && (q.options.length === 2 || one.oh >= two.oh || two.block)) ? one : two;
+  var one = make(1), two = make(2);
+  /* 橫條會太扁、圈圈跟著變很小時，並排的字縮小一點就能排成一行，改用並排 */
+  if (one.oh < 3 * U && two.oh > one.oh && two.single && !two.issues.length && two.minFs >= 1.45 * U) two.oneLine = true;
+  var d = score(one) - score(two);
+  if (d) return d > 0 ? one : two;
+  if (!one.oneLine) return one.minFs >= two.minFs ? one : two;
+  return q.options.length % 2 || q.options.length === 2 || one.oh >= Math.min(two.oh, 3.4 * U) ? one : two;
 }
 
 /* 一題的版面。issues 列出考卷上印不下的欄位；cells 是每個選項格的尺寸，編輯畫面照這個比例畫圈圈 */
@@ -600,7 +635,10 @@ function questionOps(q, number, x, y, w, h, st, teacher){
   }
 
   if (q.optionType === "text"){
-    var t = bestTextOptions(q, ox0, by, ow0, bh, st, teacher);
+    /* 每條選項的標準高度：以四個選項排成四條時為準；省紙的矮題（2 小格）以三條為準，圈圈設得較大時跟著加高 */
+    var full = (zh ? 4.7 : 4.9) * U, wantD = st.circleVisible || teacher ? st.circleSize / 7.94 * U + 0.7 * U : 0;
+    var bar = h < 24 * U ? Math.min(full, Math.max((zh ? 3.15 : 3.4) * U, wantD)) : full;
+    var t = bestTextOptions(q, ox0, by, ow0, bh, st, teacher, bar);
     ops = ops.concat(t.ops);
     ops.push(rectOp(x, y, w, h, U, "none", INK, 0.25 * U));
     return { ops: ops, cells: t.cells, issues: issues.concat(t.issues), roomy: t.roomy && (!q.mainImage || mh >= 8 * U), oneLine: t.oneLine };
@@ -1015,7 +1053,7 @@ function renderBoard(q){
   var optLayout = q.optionLayout === "horizontal" ? "horizontal" : "vertical", textOnly = q.optionType === "text";
   if (edit) html += '<div class="layout-row"><span class="layout-title">選項題型</span>' +
     segHTML("選項題型", "option-type", "v", textOnly ? "text" : "image", [["image","圖片選項"],["text","純文字（看圖選文字）"]]) +
-    (textOnly ? '<span class="hint">每個選項上方的小框，就是印在考卷上的樣子。考卷會依文字長短自動排成並排或一行一個。</span>' : "") + "</div>";
+    (textOnly ? '<span class="hint">每個選項旁邊的小框，就是印在考卷上的樣子。考卷會自動排成一行一個的橫條；四個以上的短詞會並排，節省紙張。</span>' : "") + "</div>";
   if (edit && !textOnly){
     html += '<div class="layout-row"><span class="layout-title">選項顯示</span>' +
       segHTML("選項顯示方向", "option-layout", "layout", optLayout, [["vertical","直式（並排）"],["horizontal","橫式（上下）"]]) +
@@ -1023,7 +1061,7 @@ function renderBoard(q){
       '<div class="zone-tools"><button type="button" class="btn" data-act="upload-many">一次選多張圖片</button>' +
       '<span class="hint">依檔名順序填入還沒有圖的選項，不夠會自動加選項（最多 ' + MAX_OPTIONS + " 個）。</span></div>";
   }
-  html += '<div class="opts ' + (textOnly ? "text-opts" : "layout-" + optLayout + " count-" + q.options.length + (q.options.length > 4 ? " many" : "")) + '">';
+  html += '<div class="opts ' + (textOnly ? "text-opts" + (edit ? " rows" : "") + (zh ? " zh" : "") : "layout-" + optLayout + " count-" + q.options.length + (q.options.length > 4 ? " many" : "")) + '">';
   q.options.forEach(function(option, i){
     var letter = LETTERS[i] || String(i + 1), cls = "opt", right = isCorrect(q, option), picked = state.selectedIds.indexOf(option.id) >= 0;
     if (mode === "answer" && state.revealed && right) cls += " good";
@@ -1080,10 +1118,21 @@ function refreshFitWarning(){
 /* 編輯與作答畫面的圈圈、字母、圖片位置，都照考卷上那一格的比例畫，調整大小時看到的就是印出來的樣子 */
 function syncPaper(){
   var cells = paperCells(), s = state.settings, u = function(v){ return Math.round(v / U * 1000) / 1000; };
+  /* 作答預覽的文字選項跟考卷一樣排成橫條或並排；單數個選項並排會缺一格，一律排成橫條 */
+  var list = app.querySelector(".text-opts:not(.rows)");
+  var ratio = Math.min(s.circleSize / 7.94, 4) * U / textSize(s.zhuyin);
+  if (list){
+    var n = cells.length, one = n % 2 === 1 || cells[1].y !== cells[0].y;
+    list.classList.toggle("bars", one);
+  }
   app.querySelectorAll("[data-paper]").forEach(function(el, i){
     var c = cells[i]; if (!c) return;
-    if (el.className === "paper-cell"){ el.innerHTML = cellSVG(c); return; }
-    if (el.className === "text-head"){ el.style.setProperty("--ratio", String(Math.round(c.d / c.fs * 1000) / 1000)); return; }
+    if (el.className === "paper-cell"){
+      el.innerHTML = cellSVG(c);
+      if (cells[1].y === cells[0].y) el.firstChild.style.width = "49%";  /* 並排的格子只有一半寬，和橫條用同樣的比例畫 */
+      return;
+    }
+    if (el.className === "text-head"){ el.style.setProperty("--ratio", String(Math.round(ratio * 1000) / 1000)); return; }
     var h = Math.max(c.h, U), vars = { pw: u(c.w), ph: u(h), cd: u(c.d), cx: u(c.side), il: u(c.inL), ir: u(c.inR), bx: u(c.badgeX),
       by: c.centered ? f1(c.badgeY / h * 100) + "%" : "calc(" + u(c.badgeY) + "*var(--k))",
       cy: c.centered ? f1(c.mid / h * 100) + "%" : c.beside ? "calc(" + u(c.mid) + "*var(--k))" : "calc(100% - " + u(c.up) + "*var(--k))" };
