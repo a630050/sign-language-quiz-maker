@@ -10,7 +10,6 @@
 :root{
   --bg:#e8f1f5; --surface:#fff; --text:#111827; --dim:#52616e; --border:#c3d3dc;
   --accent:#0f766e; --accent-dark:#115e59; --ink:#0f172a; --paper:#fff;
-  --circle-size:22px;
 }
 @media (prefers-color-scheme:dark){
   :root{--bg:#0d151a;--surface:#17242c;--text:#f2f7f9;--dim:#a7bcc7;--border:#2c404c;--accent:#2dd4bf}
@@ -94,23 +93,33 @@ button:disabled{opacity:.4;cursor:default}
 .opts{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 @media(min-width:1024px){.opts.many{grid-template-columns:1fr 1fr 1fr}}
 .opts.layout-horizontal{grid-template-columns:1fr}
-.opts.layout-horizontal .opt-img{aspect-ratio:2/1}
-.opts.layout-vertical.count-2 .opt-img{aspect-ratio:3/4}
 .layout-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-bottom:12px}
 .layout-row .layout-title{font-size:16px;font-weight:900}
 .opt{overflow:hidden;border:3px solid var(--ink);border-radius:12px;background:#fff;text-align:left;padding:0;color:var(--ink)}
 .opt.sel{border-color:#f59e0b;background:#fffbeb}
 .opt.good{border-color:#059669;background:#ecfdf5}
 .opt.bad{border-color:#e11d48;background:#fff1f2}
-.opt-img{position:relative;aspect-ratio:1/1;overflow:hidden;background:#fff}
+/* 選項框是考卷上那一格的放大版：--k 是考卷上 1 單位（頁寬的 1%）在這裡的長度，其他數值由 syncPaper() 填入 */
+.opt-img{position:relative;overflow:hidden;background:#fff;--pw:12;--ph:16;--k:7.94px;
+  aspect-ratio:max(.7,var(--pw)/var(--ph));container-type:size}
+.layout-horizontal .opt-img{min-height:72px}
+@supports (width:1cqw){.opt-img{--k:max(100cqw/var(--pw),100cqh/var(--ph))}}
+.opt-img .fill-img{left:calc((var(--il,0) + .3)*var(--k));top:calc(.3*var(--k));
+  width:calc(100% - (var(--il,0) + var(--ir,0) + .6)*var(--k));height:calc(100% - .6*var(--k))}
+.opt-img .placeholder{left:calc(var(--il,0)*var(--k));right:calc(var(--ir,0)*var(--k))}
+@container (max-height:180px){.placeholder svg{display:none}}
+@container (max-height:110px){.placeholder .big-letter{display:none}}
 .opt-img.clickable{cursor:pointer}
-.letter-badge{position:absolute;left:6px;top:6px;width:32px;height:32px;border-radius:50%;
-  background:var(--ink);color:#fff;display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:900;z-index:2}
-.circle{pointer-events:none;position:absolute;z-index:3;width:var(--circle-size);height:var(--circle-size);
-  bottom:6px;border-radius:50%;border:2.5px solid #111827;background:rgba(255,255,255,.72);
-  display:flex;align-items:center;justify-content:center;font-weight:900;line-height:1;color:transparent;
-  font-size:calc(var(--circle-size)*.68)}
-.circle.left{left:6px}.circle.right{right:6px}
+.letter-badge{flex:none;width:32px;height:32px;border-radius:50%;
+  background:var(--ink);color:#fff;display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:900}
+.opt-img .letter-badge{position:absolute;z-index:2;left:calc(var(--bx)*var(--k));top:var(--by);transform:translateY(-50%);
+  width:calc(3.2*var(--k));height:calc(3.2*var(--k));font-size:calc(1.9*var(--k))}
+.circle{pointer-events:none;flex:none;border-radius:50%;border:2.5px solid var(--ink);background:#fff;
+  display:flex;align-items:center;justify-content:center;font-weight:900;line-height:1;color:transparent}
+.opt-img .circle{position:absolute;z-index:3;top:var(--cy);transform:translateY(-50%);border-width:calc(.3*var(--k));
+  width:calc((var(--cd) + .3)*var(--k));height:calc((var(--cd) + .3)*var(--k));font-size:calc(var(--cd)*.68*var(--k))}
+.opt-img .circle.left{left:calc((var(--cx) - .15)*var(--k))}
+.opt-img .circle.right{right:calc((var(--cx) - .15)*var(--k))}
 .circle.selected{background:#f59e0b;color:#fff}
 .circle.correct{background:#059669;color:#fff}
 .circle.wrong{background:#e11d48;color:#fff}
@@ -129,6 +138,8 @@ button:disabled{opacity:.4;cursor:default}
 .panel .panel-title{font-size:18px;font-weight:900}
 .panel label{display:flex;align-items:center;gap:8px;font-size:16px;font-weight:700;min-height:36px}
 .panel input[type=range]{width:144px;accent-color:var(--accent-dark);min-height:36px}
+.circle-note{font-size:14px;font-weight:700;color:#b45309}
+.circle-note:empty{display:none}
 .hint{font-size:14px;font-weight:700;color:var(--dim)}
 .action-row{margin-top:16px;display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .status-ok{font-size:16px;font-weight:700;color:#047857}
@@ -179,9 +190,12 @@ button:disabled{opacity:.4;cursor:default}
 .opts.text-opts{grid-template-columns:1fr}
 @media(min-width:640px){.opts.text-opts{grid-template-columns:1fr 1fr}}
 .text-opts .opt{display:flex;flex-direction:column}
-.text-head{display:flex;align-items:center;gap:8px;padding:10px 10px 0}
-.text-head .letter-badge,.text-head .circle{position:static;flex:none}
-button.opt .text-head{padding:12px}
+.paper-cell{padding:10px 10px 0}
+.paper-cell svg{display:block;width:100%;height:auto;max-height:130px}
+.text-head{display:flex;align-items:center;gap:8px;padding:12px}
+/* 圈圈和文字（24px）的比例同考卷 */
+.text-head .circle{width:calc(var(--ratio,1.2)*24px);height:calc(var(--ratio,1.2)*24px);font-size:calc(var(--ratio,1.2)*16px)}
+.text-head .circle.right{order:1;margin-left:auto}
 .text-label{font-size:24px;font-weight:900;line-height:1.5}
 .opt.dragover{outline:3px solid #14b8a6;outline-offset:-3px}
 
@@ -198,7 +212,7 @@ button.opt .text-head{padding:12px}
 .crop-btns .spacer{flex:1}
 
 @media (prefers-color-scheme:dark){
-  .status-ok{color:#34d399}.status-warn{color:#fbbf24}
+  .status-ok{color:#34d399}.status-warn,.circle-note{color:#fbbf24}
   .btn.danger-text{color:#fda4af!important}
   .save-bar.warn,.issue-list,.fit-warn{background:#3a2c07;color:#fcd34d}
   .board .fit-warn{background:#fef3c7;color:#92400e}
@@ -499,7 +513,7 @@ function circleOp(cx, cy, r, fill, stroke, lw){ return { k: "circle", cx: cx, cy
 
 /* 純文字選項：一個選項一格，只有圈圈、字母和文字 */
 function textOptionOps(q, x, y, w, h, st, teacher, cols, tall){
-  var zh = st.zhuyin, ops = [], issues = [], n = q.options.length, rows = Math.ceil(n / cols), g = 0.7 * U;
+  var zh = st.zhuyin, ops = [], issues = [], cells = [], n = q.options.length, rows = Math.ceil(n / cols), g = 0.7 * U;
   /* 格子維持橫條形：空間再多也不拉高成方塊，除非字多到需要（tall） */
   var ow = (w - g * (cols - 1)) / cols, oh = Math.min((h - g * (rows - 1)) / rows, 7 * U, tall ? Infinity : ow / (cols > 1 ? 2.2 : 4.5)), lh = zh ? 1.5 : 1.25;
   var show = st.circleVisible || teacher, right = st.circlePosition === "right", e = 0.5 * U, lw = 1.7 * U;
@@ -508,7 +522,7 @@ function textOptionOps(q, x, y, w, h, st, teacher, cols, tall){
     var letter = LETTERS[i] || String(i + 1), correct = teacher && isCorrect(q, o);
     var cx0 = x + (i % cols) * (ow + g), cy0 = y + Math.floor(i / cols) * (oh + g), mid = cy0 + oh / 2;
     var lx = cx0 + e + (show && !right ? d + 0.4 * U : 0), tx = lx + lw + 0.3 * U;
-    var tw = cx0 + ow - e - (show && right ? d + 0.4 * U : 0) - tx;
+    var tw = cx0 + ow - e - (show && right ? d + 0.4 * U : 0) - tx, from = ops.length, fs = (zh ? 2 : 2.2) * U;
     ops.push(rectOp(cx0, cy0, ow, oh, 0.6 * U, "#ffffff", correct ? KEY : INK, (correct ? 0.5 : 0.2) * U));
     if (o.caption.trim()){
       var units = makeUnits(o.caption, o.captionZhuyin, zh), top = Math.min((zh ? 2 : 2.2) * U, (oh - 0.2 * U) / lh);
@@ -519,7 +533,7 @@ function textOptionOps(q, x, y, w, h, st, teacher, cols, tall){
         cap = fitText(units, { w: tw, fs: top, min: Math.min(top, (zh ? 1.45 : 1.35) * U), lh: lh, weight: 900, maxH: oh - 0.2 * U });
       }
       if (cap.cut) issues.push("選項 " + letter + " 的文字");
-      ops.push(textOp(cap, tx, mid - cap.h / 2));
+      ops.push(textOp(cap, tx, mid - cap.h / 2)); fs = cap.fs;
     }
     ops.push(letterOp(letter, lx + lw / 2, mid, Math.min(2.1 * U, oh * 0.8), correct ? KEY : INK));
     if (show){
@@ -527,8 +541,9 @@ function textOptionOps(q, x, y, w, h, st, teacher, cols, tall){
       ops.push(circleOp(ccx, mid, d / 2, correct ? KEY : "#ffffff", correct ? KEY : INK, 0.25 * U));
       if (correct) ops.push({ k: "check", cx: ccx, cy: mid, r: d / 2 });
     }
+    cells.push({ x: cx0, y: cy0, w: ow, h: oh, d: d, fs: fs, ops: ops.slice(from) });
   });
-  return { ops: ops, issues: issues, oneLine: oneLine, roomy: oh >= (zh ? 2.7 : 2.2) * U, oh: oh, block: ow / oh < 2.15 };
+  return { ops: ops, cells: cells, issues: issues, oneLine: oneLine, roomy: oh >= (zh ? 2.7 : 2.2) * U, oh: oh, block: ow / oh < 2.15 };
 }
 /* 並排兩欄或一行一個，挑文字放得最好的一種；一樣好時，兩個選項、高度夠大、或並排會變成方塊時，排成一行一個的橫條 */
 function bestTextOptions(q, x, y, w, h, st, teacher){
@@ -541,7 +556,7 @@ function bestTextOptions(q, x, y, w, h, st, teacher){
   return d > 0 || (d === 0 && (q.options.length === 2 || one.oh >= two.oh || two.block)) ? one : two;
 }
 
-/* 一題的版面。issues 列出考卷上印不下的欄位 */
+/* 一題的版面。issues 列出考卷上印不下的欄位；cells 是每個選項格的尺寸，編輯畫面照這個比例畫圈圈 */
 function questionOps(q, number, x, y, w, h, st, teacher){
   var zh = st.zhuyin, ops = [], issues = [], pad = 1.4 * U, ix = x + pad, iw = w - pad * 2;
   ops.push(rectOp(x, y, w, h, U, "#ffffff"));
@@ -588,10 +603,10 @@ function questionOps(q, number, x, y, w, h, st, teacher){
     var t = bestTextOptions(q, ox0, by, ow0, bh, st, teacher);
     ops = ops.concat(t.ops);
     ops.push(rectOp(x, y, w, h, U, "none", INK, 0.25 * U));
-    return { ops: ops, issues: issues.concat(t.issues), roomy: t.roomy && (!q.mainImage || mh >= 8 * U), oneLine: t.oneLine };
+    return { ops: ops, cells: t.cells, issues: issues.concat(t.issues), roomy: t.roomy && (!q.mainImage || mh >= 8 * U), oneLine: t.oneLine };
   }
 
-  var horizontal = q.optionLayout === "horizontal", n = q.options.length;
+  var horizontal = q.optionLayout === "horizontal", n = q.options.length, cells = [];
   var cols = horizontal ? 1 : (n > 4 ? 3 : 2), rows = Math.ceil(n / cols), g = U;
   var ow = (ow0 - g * (cols - 1)) / cols, oh = (bh - g * (rows - 1)) / rows;
   var badge = 1.6 * U, dWanted = st.circleSize / 7.94 * U;
@@ -646,6 +661,8 @@ function questionOps(q, number, x, y, w, h, st, teacher){
         ccx = bx + badge + 0.5 * U + d / 2; ccy = byy;
       }
     }
+    cells.push({ w: ow, h: oh, d: d, inL: inL, inR: inR, badgeX: bx - cx0 - badge, badgeY: byy - cy0,
+      side: (right ? cx0 + ow - ccx : ccx - cx0) - d / 2, mid: ccy - cy0, up: cy0 + ih - ccy, centered: horizontal, beside: !horizontal && ccy === byy });
     ops.push(rectOp(cx0, cy0, ow, oh, 0.75 * U, "#ffffff"));
     if (o.image) ops.push({ k: "img", src: o.image, x: cx0 + inL + m2, y: cy0 + m2, w: ow - inL - inR - sw - m2 * 2, h: Math.max(0, ih - m2 * 2) });
     else {
@@ -663,7 +680,7 @@ function questionOps(q, number, x, y, w, h, st, teacher){
     ops.push(rectOp(cx0, cy0, ow, oh, 0.75 * U, "none", correct ? KEY : INK, (correct ? 0.6 : 0.25) * U));
   });
   ops.push(rectOp(x, y, w, h, U, "none", INK, 0.25 * U));
-  return { ops: ops, issues: issues };
+  return { ops: ops, cells: cells, issues: issues };
 }
 
 /* 每頁分成 2 欄 × 12 小格：圖片題高 4 小格（一頁 6 題），純文字題依內容用 2、3 或 4 小格。
@@ -757,6 +774,16 @@ function questionIssues(q){
   var grid = pageGrid(state.settings, true);
   return questionOps(q, 88, 0, 0, grid.cellW, slotHeight(grid, FULL), state.settings, false).issues;
 }
+/* 目前這一題印在考卷上時，每個選項格的實際尺寸 */
+function paperCells(){
+  var st = printState(), q = st.questions[st.current], first = true, number = st.current + 1, slots = 0;
+  st.printScope = "all";
+  printPlan(st).pages.forEach(function(p){ p.rows.forEach(function(row){ row.items.forEach(function(it){
+    if (it.src === st.current){ first = p.index === 0; number = it.number; slots = row.slots; }
+  }); }); });
+  var grid = pageGrid(st.settings, first);
+  return questionOps(q, number, 0, 0, grid.cellW, slotHeight(grid, slots || questionSlots(q, number, st.settings, first)), st.settings, false).cells;
+}
 
 /* 每個字的位置：[字, x, 基線 y, 字級, 粗細, 置中] */
 function eachGlyph(op, fn){
@@ -779,8 +806,17 @@ function eachGlyph(op, fn){
 }
 function f1(v){ return Math.round(v * 10) / 10; }
 function pageSVG(ops, label){
-  var out = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + PW + " " + PH + '" role="img" aria-label="' + esc(label) +
-    '" font-family="' + esc(SHEET_FONT) + '"><rect width="' + PW + '" height="' + PH + '" fill="#ffffff"/>';
+  return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + PW + " " + PH + '" role="img" aria-label="' + esc(label) +
+    '" font-family="' + esc(SHEET_FONT) + '"><rect width="' + PW + '" height="' + PH + '" fill="#ffffff"/>' + opsSVG(ops) + "</svg>";
+}
+/* 只畫一個選項格，和考卷上那一格完全相同 */
+function cellSVG(c){
+  var m = 0.2 * U;
+  return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="' + [c.x - m, c.y - m, c.w + m * 2, c.h + m * 2].map(f1).join(" ") +
+    '" aria-hidden="true" font-family="' + esc(SHEET_FONT) + '">' + opsSVG(c.ops) + "</svg>";
+}
+function opsSVG(ops){
+  var out = "";
   ops.forEach(function(o){
     if (o.k === "rect") out += '<rect x="' + f1(o.x) + '" y="' + f1(o.y) + '" width="' + f1(o.w) + '" height="' + f1(o.h) + '" rx="' + f1(o.r) +
       '" fill="' + (o.fill || "none") + '"' + (o.stroke ? ' stroke="' + o.stroke + '" stroke-width="' + f1(o.lw) + '"' : "") + "/>";
@@ -813,7 +849,7 @@ function pageSVG(ops, label){
       flush(); out += "</g>";
     }
   });
-  return out + "</svg>";
+  return out;
 }
 function checkPath(o){ return [[o.cx - o.r * 0.5, o.cy + o.r * 0.02], [o.cx - o.r * 0.12, o.cy + o.r * 0.42], [o.cx + o.r * 0.52, o.cy - o.r * 0.4]]; }
 function roundRectPath(ctx, x, y, w, h, r){
@@ -917,7 +953,6 @@ function render(){
   renderPending = false;
   var active = document.activeElement, key = focusKey(active), sel = null;
   if (key && active.tagName !== "BUTTON" && "selectionStart" in active) try { sel = [active.selectionStart, active.selectionEnd]; } catch (e){}
-  document.documentElement.style.setProperty("--circle-size", state.settings.circleSize + "px");
   var q = cur(), mode = state.mode;
   var html = '<div class="wrap no-print" style="padding-bottom:0"><div class="toolbar">' +
     segHTML("模式切換", "mode", "mode", mode, [["edit","編輯題目"],["answer","作答預覽"],["print","列印考卷"]]) +
@@ -944,6 +979,7 @@ function render(){
     if (el && el !== document.activeElement){ el.focus({ preventScroll: true }); if (sel) try { el.setSelectionRange(sel[0], sel[1]); } catch (e){} }
   }
   if (mode === "edit") refreshFitWarning();
+  if (mode !== "print") syncPaper();
   renderSheet();
   touch();
 }
@@ -979,7 +1015,7 @@ function renderBoard(q){
   var optLayout = q.optionLayout === "horizontal" ? "horizontal" : "vertical", textOnly = q.optionType === "text";
   if (edit) html += '<div class="layout-row"><span class="layout-title">選項題型</span>' +
     segHTML("選項題型", "option-type", "v", textOnly ? "text" : "image", [["image","圖片選項"],["text","純文字（看圖選文字）"]]) +
-    (textOnly ? '<span class="hint">考卷會依文字長短自動排成並排或一行一個，格子也比圖片題小。</span>' : "") + "</div>";
+    (textOnly ? '<span class="hint">每個選項上方的小框，就是印在考卷上的樣子。考卷會依文字長短自動排成並排或一行一個。</span>' : "") + "</div>";
   if (edit && !textOnly){
     html += '<div class="layout-row"><span class="layout-title">選項顯示</span>' +
       segHTML("選項顯示方向", "option-layout", "layout", optLayout, [["vertical","直式（並排）"],["horizontal","橫式（上下）"]]) +
@@ -993,9 +1029,10 @@ function renderBoard(q){
     if (mode === "answer" && state.revealed && right) cls += " good";
     else if (mode === "answer" && picked) cls += state.revealed ? " bad" : " sel";
     var inner = textOnly
-      ? '<div class="text-head">' + circleHTML(q, option) + '<span class="letter-badge">' + letter + "</span>" +
-        (edit ? "" : '<span class="text-label">' + (option.caption ? rubyHTML(option.caption, option.captionZhuyin) : "（未輸入文字）") + "</span>") + "</div>"
-      : '<div class="opt-img' + (edit ? " clickable" : "") + '" data-opt-img="' + option.id + '">' +
+      ? (edit ? '<div class="paper-cell" data-paper></div>'
+        : '<div class="text-head" data-paper>' + circleHTML(q, option) + '<span class="letter-badge">' + letter + "</span>" +
+          '<span class="text-label">' + (option.caption ? rubyHTML(option.caption, option.captionZhuyin) : "（未輸入文字）") + "</span></div>")
+      : '<div class="opt-img' + (edit ? " clickable" : "") + '" data-paper data-opt-img="' + option.id + '">' +
       (option.image
         ? '<img class="fill-img" src="' + esc(option.image) + '" alt="選項 ' + letter + ' 手語圖" draggable="false" />'
         : placeholderHTML(letter, edit ? "點選、拖曳或 Ctrl+V 貼上" : "")) +
@@ -1040,16 +1077,34 @@ function refreshFitWarning(){
   var issues = questionIssues(cur());
   box.textContent = issues.length ? "考卷上印不下：" + issues.join("、") + "。字級已經縮到最小，超出的部分會變成「…」，請縮短文字。" : "";
 }
+/* 編輯與作答畫面的圈圈、字母、圖片位置，都照考卷上那一格的比例畫，調整大小時看到的就是印出來的樣子 */
+function syncPaper(){
+  var cells = paperCells(), s = state.settings, u = function(v){ return Math.round(v / U * 1000) / 1000; };
+  app.querySelectorAll("[data-paper]").forEach(function(el, i){
+    var c = cells[i]; if (!c) return;
+    if (el.className === "paper-cell"){ el.innerHTML = cellSVG(c); return; }
+    if (el.className === "text-head"){ el.style.setProperty("--ratio", String(Math.round(c.d / c.fs * 1000) / 1000)); return; }
+    var h = Math.max(c.h, U), vars = { pw: u(c.w), ph: u(h), cd: u(c.d), cx: u(c.side), il: u(c.inL), ir: u(c.inR), bx: u(c.badgeX),
+      by: c.centered ? f1(c.badgeY / h * 100) + "%" : "calc(" + u(c.badgeY) + "*var(--k))",
+      cy: c.centered ? f1(c.mid / h * 100) + "%" : c.beside ? "calc(" + u(c.mid) + "*var(--k))" : "calc(100% - " + u(c.up) + "*var(--k))" };
+    Object.keys(vars).forEach(function(k){ el.style.setProperty("--" + k, String(vars[k])); });
+  });
+  var label = byId("circleSizeLabel"), note = byId("circleNote"); if (!label) return;
+  var want = s.circleSize / 7.94 * 2.1, real = Math.min.apply(null, cells.map(function(c){ return c.d / U * 2.1; }));
+  label.textContent = want.toFixed(1) + " mm";
+  note.textContent = s.circleVisible && real < want - 0.05 ? "這題的格子放不下這麼大的圈圈，考卷上會印成 " + real.toFixed(1) + " mm。" : "";
+}
 
 function renderEditFooter(q){
   var s = state.settings, right = correctLetters(q), last = state.questions.length - 1;
   var html = '<section class="panel" aria-label="作答圈圈設定"><span class="panel-title">作答小圈圈</span>' +
     '<label>大小 <input type="range" id="circleRange" min="14" max="44" step="1" value="' + s.circleSize +
-    '" aria-label="作答圈圈大小" /> <span id="circleSizeLabel" style="min-width:52px">' + s.circleSize + "px</span></label>" +
+    '" aria-label="作答圈圈大小" /> <span id="circleSizeLabel" style="min-width:64px"></span></label>' +
     segHTML("圈圈位置", "circle-pos", "pos", s.circlePosition, [["left","左下角"],["right","右下角"]]) +
     '<button type="button" class="btn" data-act="circle-visible" aria-pressed="' + s.circleVisible + '">' +
     (s.circleVisible ? "隱藏圈圈" : "顯示圈圈") + "</button>" +
-    '<span class="hint">考卷上的圈圈會跟著變大變小；橫式選項的圈圈放在圖片旁邊，不會壓到圖。</span></section>';
+    '<span class="hint">整份考卷共用這個大小。上面選項裡的圈圈，和印在考卷上的比例相同。</span>' +
+    '<span class="circle-note" id="circleNote" role="status"></span></section>';
   html += '<div class="action-row">' +
     '<button type="button" class="btn" data-act="move-q" data-dir="-1"' + (state.current === 0 ? " disabled" : "") + ">← 本題往前移</button>" +
     '<button type="button" class="btn" data-act="move-q" data-dir="1"' + (state.current === last ? " disabled" : "") + ">本題往後移 →</button>" +
@@ -1650,10 +1705,9 @@ root.addEventListener("input", function(e){
     bindZy(o, "caption", t.value, app.querySelector('[data-zy-preview="' + id + '"]'), app.querySelector('[data-zy-warn="' + id + '"]'));
   } else if (t.id === "circleRange"){
     state.settings.circleSize = Number(t.value);
-    document.documentElement.style.setProperty("--circle-size", state.settings.circleSize + "px");
-    byId("circleSizeLabel").textContent = state.settings.circleSize + "px";
   } else return;
   refreshFitWarning();
+  if (state.mode === "edit") syncPaper();
   if (state.mode === "print"){ clearTimeout(sheetTimer); sheetTimer = setTimeout(function(){ renderSheet(); refreshPrintActions(); }, 250); }
   touch();
 });
