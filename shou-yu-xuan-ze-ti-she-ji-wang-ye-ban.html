@@ -66,6 +66,7 @@ button:disabled{opacity:.4;cursor:default}
 .qhead{display:flex;align-items:baseline;gap:8px;border-bottom:2px solid #e2e8f0;padding-bottom:12px}
 .qhead .num{font-size:30px;font-weight:900}
 @media(min-width:640px){.qhead .num{font-size:36px}}
+.multi-tag{flex:none;align-self:center;border-radius:8px;background:#0f766e;color:#fff;padding:2px 8px;font-size:16px;font-weight:900}
 .qtitle-input{flex:1;min-width:0;border:0;border-bottom:2px dashed #cbd5e1;background:transparent;
   padding:2px 4px;font-size:24px;font-weight:900;outline:none;color:var(--ink)}
 .qtitle-input:focus{border-bottom-color:#0d9488}
@@ -253,7 +254,7 @@ function blankOption(){ return { id: uid(), caption: "", captionZhuyin: "", imag
 function blankQuestion(){
   return { id: uid(), title: "", titleZhuyin: "", description: "", descriptionZhuyin: "", mainImage: null, optionType: "image", optionLayout: "vertical",
     options: [blankOption(), blankOption(), blankOption(), blankOption()],
-    correctOptionId: null };
+    correctIds: [] };
 }
 function blankExam(){ var a = []; for (var i = 0; i < 6; i++) a.push(blankQuestion()); return a; }
 function defaultSettings(){
@@ -267,7 +268,7 @@ var state = {
   teacher: false,          // print the answer-key version
   questions: blankExam(),
   current: 0,
-  selectedId: null,
+  selectedIds: [],
   revealed: false,
   msg: "", msgKind: "ok",
   panel: "",               // "" | backup | import | confirm
@@ -299,10 +300,12 @@ function isBlankQuestion(q){
     q.options.every(function(o){ return !o.image && !o.caption.trim(); });
 }
 function hasContent(){ return state.questions.some(function(q){ return !isBlankQuestion(q); }); }
-function correctIndex(q){
-  for (var i = 0; i < q.options.length; i++) if (q.options[i].id === q.correctOptionId) return i;
-  return -1;
-}
+/* 正確答案可以有一個以上；兩個以上就是複選題 */
+function isCorrect(q, o){ return q.correctIds.indexOf(o.id) >= 0; }
+function isMulti(q){ return q.correctIds.length > 1; }
+function lettersOf(q, ids){ return q.options.map(function(o, i){ return ids.indexOf(o.id) >= 0 ? LETTERS[i] : ""; }).filter(Boolean); }
+function correctLetters(q){ return lettersOf(q, q.correctIds); }
+function toggled(list, id){ return list.indexOf(id) >= 0 ? list.filter(function(x){ return x !== id; }) : list.concat(id); }
 
 /* ---- 注音：台灣讀音。ZY_CHARS 每組是「注音＋讀這個音的字」；
    ZY_WORDS 每組是「字＋在這些詞裡的讀音，詞,詞,詞」，處理多音字與輕聲 ---- */
@@ -495,13 +498,14 @@ function letterOp(ch, cx, cy, fs, color){ return { k: "letter", ch: ch, cx: cx, 
 function circleOp(cx, cy, r, fill, stroke, lw){ return { k: "circle", cx: cx, cy: cy, r: r, fill: fill, stroke: stroke, lw: lw }; }
 
 /* 純文字選項：一個選項一格，只有圈圈、字母和文字 */
-function textOptionOps(q, x, y, w, h, st, teacher, cols){
+function textOptionOps(q, x, y, w, h, st, teacher, cols, tall){
   var zh = st.zhuyin, ops = [], issues = [], n = q.options.length, rows = Math.ceil(n / cols), g = 0.7 * U;
-  var ow = (w - g * (cols - 1)) / cols, oh = Math.min((h - g * (rows - 1)) / rows, 7 * U), lh = zh ? 1.5 : 1.25;
+  /* 格子維持橫條形：空間再多也不拉高成方塊，除非字多到需要（tall） */
+  var ow = (w - g * (cols - 1)) / cols, oh = Math.min((h - g * (rows - 1)) / rows, 7 * U, tall ? Infinity : ow / (cols > 1 ? 2.2 : 4.5)), lh = zh ? 1.5 : 1.25;
   var show = st.circleVisible || teacher, right = st.circlePosition === "right", e = 0.5 * U, lw = 1.7 * U;
   var d = show ? Math.max(U, Math.min(st.circleSize / 7.94 * U, oh - 0.7 * U, 4 * U)) : 0, oneLine = true;
   q.options.forEach(function(o, i){
-    var letter = LETTERS[i] || String(i + 1), correct = teacher && o.id === q.correctOptionId;
+    var letter = LETTERS[i] || String(i + 1), correct = teacher && isCorrect(q, o);
     var cx0 = x + (i % cols) * (ow + g), cy0 = y + Math.floor(i / cols) * (oh + g), mid = cy0 + oh / 2;
     var lx = cx0 + e + (show && !right ? d + 0.4 * U : 0), tx = lx + lw + 0.3 * U;
     var tw = cx0 + ow - e - (show && right ? d + 0.4 * U : 0) - tx;
@@ -524,20 +528,25 @@ function textOptionOps(q, x, y, w, h, st, teacher, cols){
       if (correct) ops.push({ k: "check", cx: ccx, cy: mid, r: d / 2 });
     }
   });
-  return { ops: ops, issues: issues, oneLine: oneLine, roomy: oh >= (zh ? 2.7 : 2.2) * U };
+  return { ops: ops, issues: issues, oneLine: oneLine, roomy: oh >= (zh ? 2.7 : 2.2) * U, oh: oh, block: ow / oh < 2.15 };
 }
-/* 並排兩欄或一行一個，挑文字放得最好的一種 */
+/* 並排兩欄或一行一個，挑文字放得最好的一種；一樣好時，兩個選項、高度夠大、或並排會變成方塊時，排成一行一個的橫條 */
 function bestTextOptions(q, x, y, w, h, st, teacher){
-  var a = textOptionOps(q, x, y, w, h, st, teacher, 2), b = textOptionOps(q, x, y, w, h, st, teacher, 1);
+  var make = function(cols){
+    var r = textOptionOps(q, x, y, w, h, st, teacher, cols);
+    return r.issues.length ? textOptionOps(q, x, y, w, h, st, teacher, cols, true) : r;
+  };
   var score = function(r){ return (r.issues.length ? 0 : 4) + (r.oneLine ? 2 : 0) + (r.roomy ? 1 : 0); };
-  return score(b) > score(a) ? b : a;
+  var one = make(1), two = make(2), d = score(one) - score(two);
+  return d > 0 || (d === 0 && (q.options.length === 2 || one.oh >= two.oh || two.block)) ? one : two;
 }
 
 /* 一題的版面。issues 列出考卷上印不下的欄位 */
 function questionOps(q, number, x, y, w, h, st, teacher){
   var zh = st.zhuyin, ops = [], issues = [], pad = 1.4 * U, ix = x + pad, iw = w - pad * 2;
   ops.push(rectOp(x, y, w, h, U, "#ffffff"));
-  var titleUnits = makeUnits(number + ". ", "", false).concat(
+  var mark = isMulti(q) && !/[複多]選/.test(q.title);  /* 老師自己在題目寫了「複選」就不重複印 */
+  var titleUnits = makeUnits(number + (mark ? "." : ". "), "", false).concat(mark ? makeUnits("（複選）", "", zh) : [],
     makeUnits(q.title.trim() ? q.title : DEFAULT_QUESTION, q.title.trim() ? q.titleZhuyin : "", zh));
   var tOpt = { w: iw, fs: (zh ? 2.3 : 2.5) * U, min: 2 * U, lh: zh ? 1.55 : 1.25, weight: 900, maxLines: 2 };
   /* 稍微縮小就能放進一行的題目，不要為了一兩個字多占一行 */
@@ -602,7 +611,7 @@ function questionOps(q, number, x, y, w, h, st, teacher){
     if (side === Infinity || Math.min(room - side - 0.8 * U, oh * 3) <= Math.min(room, (oh - below) * 3)) side = 0;
   }
   q.options.forEach(function(o, i){
-    var letter = LETTERS[i] || String(i + 1), correct = teacher && o.id === q.correctOptionId;
+    var letter = LETTERS[i] || String(i + 1), correct = teacher && isCorrect(q, o);
     var cx0 = ox0 + (i % cols) * (ow + g), cy0 = by + Math.floor(i / cols) * (oh + g);
     var d = Math.min(dWanted, oh - U), inL = 0, inR = 0, bx, byy, ccx, ccy, stack = false;
     if (horizontal){
@@ -730,7 +739,7 @@ function pageOps(page, st, answerItems){
   var first = page.index === 0, grid = pageGrid(st.settings, first), ops = [], issues = [], headIssues = [];
   if (first){
     var head = sheetHeader(st.settings, st.teacher, answerItems.map(function(it){
-      var ci = correctIndex(it.q); return it.number + "." + (ci < 0 ? "未設定" : LETTERS[ci]);
+      return it.number + "." + (correctLetters(it.q).join("") || "未設定");
     }).join("　"));
     ops = head.ops; headIssues = head.issues;
   }
@@ -881,9 +890,10 @@ function circleHTML(q, option){
   if (!state.settings.circleVisible) return "";
   var st = "empty", mark = "✓";
   if (state.mode === "answer"){
-    if (state.revealed && option.id === q.correctOptionId) st = "correct";
-    else if (state.revealed && option.id === state.selectedId){ st = "wrong"; mark = "✕"; }
-    else if (option.id === state.selectedId) st = "selected";
+    var picked = state.selectedIds.indexOf(option.id) >= 0;
+    if (state.revealed && isCorrect(q, option)) st = "correct";
+    else if (state.revealed && picked){ st = "wrong"; mark = "✕"; }
+    else if (picked) st = "selected";
   }
   return '<span aria-hidden="true" class="circle ' + state.settings.circlePosition + " " + st + '">' + mark + "</span>";
 }
@@ -940,7 +950,7 @@ function render(){
 
 function renderBoard(q){
   var mode = state.mode, edit = mode === "edit", zh = state.settings.zhuyin;
-  var html = '<section class="board"><div class="qhead"><span class="num">' + (state.current + 1) + '.</span>';
+  var html = '<section class="board"><div class="qhead"><span class="num">' + (state.current + 1) + '.</span>' + (isMulti(q) ? '<span class="multi-tag">複選</span>' : "");
   if (edit) html += '<input class="qtitle-input" id="titleInput" aria-label="題目文字" placeholder="輸入題目…" value="' + esc(q.title) + '" />';
   else html += '<h1 class="qtitle">' + (q.title ? rubyHTML(q.title, q.titleZhuyin) : "（未輸入題目）") + "</h1>";
   html += "</div>";
@@ -979,10 +989,9 @@ function renderBoard(q){
   }
   html += '<div class="opts ' + (textOnly ? "text-opts" : "layout-" + optLayout + " count-" + q.options.length + (q.options.length > 4 ? " many" : "")) + '">';
   q.options.forEach(function(option, i){
-    var letter = LETTERS[i] || String(i + 1), cls = "opt";
-    if (mode === "answer" && state.revealed && option.id === q.correctOptionId) cls += " good";
-    else if (mode === "answer" && state.revealed && option.id === state.selectedId) cls += " bad";
-    else if (mode === "answer" && option.id === state.selectedId) cls += " sel";
+    var letter = LETTERS[i] || String(i + 1), cls = "opt", right = isCorrect(q, option), picked = state.selectedIds.indexOf(option.id) >= 0;
+    if (mode === "answer" && state.revealed && right) cls += " good";
+    else if (mode === "answer" && picked) cls += state.revealed ? " bad" : " sel";
     var inner = textOnly
       ? '<div class="text-head">' + circleHTML(q, option) + '<span class="letter-badge">' + letter + "</span>" +
         (edit ? "" : '<span class="text-label">' + (option.caption ? rubyHTML(option.caption, option.captionZhuyin) : "（未輸入文字）") + "</span>") + "</div>"
@@ -992,7 +1001,6 @@ function renderBoard(q){
         : placeholderHTML(letter, edit ? "點選、拖曳或 Ctrl+V 貼上" : "")) +
       '<span class="letter-badge">' + letter + "</span>" + circleHTML(q, option) + "</div>";
     if (edit){
-      var isCorrect = q.correctOptionId === option.id;
       inner += '<div class="opt-body">' +
         '<input class="caption-input" data-caption="' + option.id + '" aria-label="選項 ' + letter + ' 說明文字" ' +
         'placeholder="' + (textOnly ? "輸入選項文字…" : "說明文字（可留空）") + '" value="' + esc(option.caption) + '" />' +
@@ -1005,8 +1013,8 @@ function renderBoard(q){
         (textOnly ? "" : '<button type="button" class="small" data-act="upload-opt" data-id="' + option.id + '" aria-label="選項 ' + letter + (option.image ? " 更換圖片" : " 上傳圖片") + '">' + (option.image ? "更換圖片" : "上傳圖片") + "</button>" +
         (option.image ? '<button type="button" class="small" data-act="crop-opt" data-id="' + option.id + '" aria-label="選項 ' + letter + ' 裁切或旋轉圖片">裁切／旋轉</button>' +
           '<button type="button" class="small" data-act="remove-opt-img" data-id="' + option.id + '" aria-label="選項 ' + letter + ' 移除圖片">移除圖片</button>' : "")) +
-        '<button type="button" class="small' + (isCorrect ? " correct-on" : "") + '" data-act="set-correct" data-id="' + option.id +
-          '" aria-pressed="' + isCorrect + '" aria-label="把選項 ' + letter + ' 設為正確答案">' + (isCorrect ? "✓ 正確答案" : "設為正確答案") + "</button>" +
+        '<button type="button" class="small' + (right ? " correct-on" : "") + '" data-act="set-correct" data-id="' + option.id +
+          '" aria-pressed="' + right + '" aria-label="把選項 ' + letter + ' 設為正確答案">' + (right ? "✓ 正確答案" : "設為正確答案") + "</button>" +
         '<button type="button" class="small" data-act="move-opt" data-id="' + option.id + '" data-dir="-1" aria-label="選項 ' + letter + ' 往前移"' + (i === 0 ? " disabled" : "") + ">←</button>" +
         '<button type="button" class="small" data-act="move-opt" data-id="' + option.id + '" data-dir="1" aria-label="選項 ' + letter + ' 往後移"' + (i === q.options.length - 1 ? " disabled" : "") + ">→</button>" +
         '<span class="small" draggable="true" data-drag-handle="' + option.id + '" title="拖曳排序" style="cursor:grab;user-select:none;display:inline-flex;align-items:center">⠿ 拖曳</span>' +
@@ -1017,7 +1025,7 @@ function renderBoard(q){
     } else {
       if (option.caption && !textOnly) inner += '<div class="caption-text">' + rubyHTML(option.caption, option.captionZhuyin) + "</div>";
       html += '<button type="button" class="' + cls + '" data-act="pick" data-id="' + option.id +
-        '" aria-pressed="' + (state.selectedId === option.id) + '" aria-label="選擇選項 ' + letter +
+        '" aria-pressed="' + picked + '" aria-label="選擇選項 ' + letter +
         (option.caption ? "：" + esc(option.caption) : "") + '">' + inner + "</button>";
     }
   });
@@ -1034,7 +1042,7 @@ function refreshFitWarning(){
 }
 
 function renderEditFooter(q){
-  var s = state.settings, ci = correctIndex(q), last = state.questions.length - 1;
+  var s = state.settings, right = correctLetters(q), last = state.questions.length - 1;
   var html = '<section class="panel" aria-label="作答圈圈設定"><span class="panel-title">作答小圈圈</span>' +
     '<label>大小 <input type="range" id="circleRange" min="14" max="44" step="1" value="' + s.circleSize +
     '" aria-label="作答圈圈大小" /> <span id="circleSizeLabel" style="min-width:52px">' + s.circleSize + "px</span></label>" +
@@ -1050,26 +1058,24 @@ function renderEditFooter(q){
     html += '<button type="button" class="btn-danger" data-act="delete-question"' + (last < 1 ? " disabled" : "") + ">確定刪除第 " + (state.current + 1) + " 題</button>" +
       '<button type="button" class="btn" data-act="cancel-delete">取消</button>';
   } else html += '<button type="button" class="btn danger-text" style="color:#be123c" data-act="ask-delete"' + (last < 1 ? " disabled" : "") + ">刪除本題</button>";
-  html += ci < 0
+  html += !right.length
     ? '<span class="status-warn">尚未設定正確答案，作答預覽就不會判對錯。</span>'
-    : '<span class="status-ok">正確答案：選項 ' + LETTERS[ci] + "</span>";
+    : '<span class="status-ok">正確答案：選項 ' + right.join("、") + (right.length > 1 ? "（複選題）" : "") + "</span>" +
+      (right.length > 1 ? "" : '<span class="hint">要出複選題，就把其他正確的選項也設為正確答案。</span>');
   return html + "</div>";
 }
 
 function renderAnswerFooter(q){
-  var ci = correctIndex(q), msg;
-  if (!state.selectedId) msg = "點一個選項作答";
-  else if (!state.revealed){
-    var selIdx = q.options.findIndex(function(o){ return o.id === state.selectedId; });
-    msg = "已選 " + (LETTERS[selIdx] || "") + "，按「看答案」公布";
-  }
-  else if (ci < 0) msg = "老師尚未設定正確答案";
-  else if (state.selectedId === q.correctOptionId) msg = "答對了！";
-  else msg = "再想一想，正確答案是 " + LETTERS[ci];
+  var right = correctLetters(q).join("、"), picked = lettersOf(q, state.selectedIds).join("、"), msg;
+  if (!picked) msg = isMulti(q) ? "這題是複選，點選所有正確的選項" : "點一個選項作答";
+  else if (!state.revealed) msg = "已選 " + picked + "，按「看答案」公布";
+  else if (!right) msg = "老師尚未設定正確答案";
+  else if (picked === right) msg = "答對了！";
+  else msg = "再想一想，正確答案是 " + right;
   return '<div class="action-row">' +
     '<button type="button" class="btn" data-act="prev"' + (state.current === 0 ? " disabled" : "") + ">← 上一題</button>" +
     '<button type="button" class="btn" data-act="next"' + (state.current >= state.questions.length - 1 ? " disabled" : "") + ">下一題 →</button>" +
-    '<button type="button" class="btn-primary" data-act="reveal"' + ((!state.selectedId || state.revealed) ? " disabled" : "") + ">看答案</button>" +
+    '<button type="button" class="btn-primary" data-act="reveal"' + ((!picked || state.revealed) ? " disabled" : "") + ">看答案</button>" +
     '<button type="button" class="btn" data-act="retry">重新作答</button>' +
     '<span class="answer-status" role="status">' + esc(msg) + "</span></div>";
 }
@@ -1113,7 +1119,7 @@ function printState(){
    that froze phones for seconds after every PDF was made */
 function imgTag(v){ return v ? v.length + ":" + v.slice(22, 54) + ":" + v.slice(-24) : ""; }
 function questionPrint(q){
-  return JSON.stringify([q.id, q.title, q.titleZhuyin, q.description, q.descriptionZhuyin, q.optionType, q.optionLayout, imgTag(q.mainImage), correctIndex(q),
+  return JSON.stringify([q.id, q.title, q.titleZhuyin, q.description, q.descriptionZhuyin, q.optionType, q.optionLayout, imgTag(q.mainImage), correctLetters(q).join(""),
     q.options.map(function(o){ return [o.id, o.caption, o.captionZhuyin, imgTag(o.image)]; })]);
 }
 function printSignature(st){
@@ -1163,7 +1169,7 @@ function renderIssues(st){
     if (empty.length) rows.push(["第 " + (it.src + 1) + " 題的選項 " + empty.join("、") + " 還沒有文字。", it.src]);
   });
   if (state.teacher) plan.items.forEach(function(it){
-    if (!isBlankQuestion(it.q) && correctIndex(it.q) < 0) rows.push(["第 " + (it.src + 1) + " 題還沒設定正確答案。", it.src]);
+    if (!isBlankQuestion(it.q) && !it.q.correctIds.length) rows.push(["第 " + (it.src + 1) + " 題還沒設定正確答案。", it.src]);
   });
   slot.innerHTML = rows.length ? '<div class="issue-list" role="status"><ul>' + rows.map(function(r){
     return "<li>" + (Array.isArray(r) ? esc(r[0]) + ' <button type="button" class="small" data-act="edit-q" data-i="' + r[1] + '">去修改</button>' : esc(r)) + "</li>";
@@ -1512,7 +1518,7 @@ window.addEventListener("resize", drawCrop);
 /* ---- interactions ---- */
 function switchTo(idx){
   state.current = Math.max(0, Math.min(idx, state.questions.length - 1));
-  state.selectedId = null; state.revealed = false; state.confirmDelete = false;
+  state.selectedIds = []; state.revealed = false; state.confirmDelete = false;
   if (state.msgKind !== "busy") state.msg = "";
   render();
 }
@@ -1559,12 +1565,12 @@ root.addEventListener("click", function(e){
     case "crop-opt": openCrop({ kind: "option", id: id }); break;
     case "remove-main": q.mainImage = null; render(); break;
     case "remove-opt-img": if (opt) opt.image = null; render(); break;
-    case "set-correct": q.correctOptionId = (q.correctOptionId === id) ? null : id; render(); break;
+    case "set-correct": q.correctIds = toggled(q.correctIds, id); render(); break;
     case "move-opt": if (moveItem(q.options, optIndex(q, id), optIndex(q, id) + Number(el.getAttribute("data-dir")))) render(); break;
     case "delete-opt":
       if (q.options.length <= 2) break;
       q.options = q.options.filter(function(o){ return o.id !== id; });
-      if (q.correctOptionId === id) q.correctOptionId = null;
+      q.correctIds = q.correctIds.filter(function(x){ return x !== id; });
       render(); break;
     case "add-opt": if (q.options.length < MAX_OPTIONS){ q.options.push(blankOption()); render(); } break;
     case "circle-pos": s.circlePosition = el.getAttribute("data-pos") === "right" ? "right" : "left"; render(); break;
@@ -1575,10 +1581,10 @@ root.addEventListener("click", function(e){
       break;
     }
     case "copy-question": {
-      var copy = JSON.parse(JSON.stringify(q)), ci = correctIndex(q);
+      var copy = JSON.parse(JSON.stringify(q));
       copy.id = uid();
       copy.options.forEach(function(o){ o.id = uid(); });
-      copy.correctOptionId = ci < 0 ? null : copy.options[ci].id;
+      copy.correctIds = copy.options.filter(function(o, i){ return isCorrect(q, q.options[i]); }).map(function(o){ return o.id; });
       state.questions.splice(state.current + 1, 0, copy);
       switchTo(state.current + 1); break;
     }
@@ -1587,11 +1593,11 @@ root.addEventListener("click", function(e){
     case "delete-question":
       if (state.questions.length > 1){ state.questions.splice(state.current, 1); switchTo(state.current); }
       break;
-    case "pick": if (!state.revealed){ state.selectedId = id; render(); } break;
+    case "pick": if (!state.revealed){ state.selectedIds = isMulti(q) ? toggled(state.selectedIds, id) : [id]; render(); } break;
     case "prev": switchTo(state.current - 1); break;
     case "next": switchTo(state.current + 1); break;
     case "reveal": state.revealed = true; render(); break;
-    case "retry": state.selectedId = null; state.revealed = false; render(); break;
+    case "retry": state.selectedIds = []; state.revealed = false; render(); break;
     case "close-msg": setMsg(""); break;
     case "download-pdf": downloadPdf(); break;
     case "share-pdf": sharePdf(); break;
@@ -1727,17 +1733,18 @@ function readExam(data, keepIds){
   var safeId = function(v){ return keepIds && /^id[a-z0-9\-]+$/.test(v || "") ? v : uid(); };
   var zy = function(text, stored){ return data.version >= 2 || keepIds ? str(stored) : upgradeZhuyin(str(text), str(stored)); };
   var questions = data.questions.map(function(q){
-    var correctId = null;
+    /* 舊備份與舊的自動存檔只有一個 correctOptionId */
+    var right = Array.isArray(q.correctIds) ? q.correctIds : [q.correctOptionId], correctIds = [];
     var opts = (Array.isArray(q.options) ? q.options : []).slice(0, MAX_OPTIONS).map(function(o){
       o = o || {};
       var fresh = { id: safeId(o.id), caption: str(o.caption), captionZhuyin: zy(o.caption, o.captionZhuyin), image: safeImg(o.image) };
-      if (o.id && o.id === q.correctOptionId) correctId = fresh.id;
+      if (o.id && right.indexOf(o.id) >= 0) correctIds.push(fresh.id);
       return fresh;
     });
     while (opts.length < 2) opts.push(blankOption());
     return { id: safeId(q.id), title: str(q.title), titleZhuyin: zy(q.title, q.titleZhuyin), description: str(q.description), descriptionZhuyin: zy(q.description, q.descriptionZhuyin),
       mainImage: safeImg(q.mainImage), optionType: q.optionType === "text" ? "text" : "image", optionLayout: q.optionLayout === "horizontal" ? "horizontal" : "vertical",
-      options: opts, correctOptionId: correctId };
+      options: opts, correctIds: correctIds };
   });
   var settings = Object.assign({}, state.settings), d = data.settings;
   if (d && typeof d === "object") settings = {
@@ -1751,7 +1758,7 @@ function readExam(data, keepIds){
 }
 function loadExam(exam, message){
   state.questions = exam.questions; state.settings = exam.settings;
-  state.current = 0; state.mode = "edit"; state.selectedId = null; state.revealed = false; state.confirmDelete = false;
+  state.current = 0; state.mode = "edit"; state.selectedIds = []; state.revealed = false; state.confirmDelete = false;
   openPanel(""); state.msg = ""; render();
   if (message) setMsg(message);
 }
